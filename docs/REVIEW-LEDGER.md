@@ -801,3 +801,10 @@ replacement 문자를 동반, 16개가 소스 코드 에코 줄). 그래도 fail
 - 구현: Opus 5.5 직접. ① src/baljuremark.js(새 content script, orderItemList top frame) — 숨은 iframe(ubAutoJob)에 orderItemModifyForm, remark(실측: 발주비고=remark, 주문비고=shopRemark)만 바꿔 네이티브 저장, 저장 뒤 GET 재조회로 판정. ② orderimport-core `oiRingSizeAlert` + orderimport.js 줄 클래스 oi-ring·문구(표시만).
 - 실측(읽기): 주문전표에 버튼이 일괄취소 오른쪽에 붙음, 체크 행 수정 링크 판독. [실행]은 누르지 않음. ② 패널 화면은 쿠팡 파일로 실기 미확인.
 - **등급 T1**. 외부 Codex CLI 없음 → opus47-reviewer. 1R — Important 1(brStrip 이 정산 없는 줄의 탭·연속 공백·들여쓰기까지 바꿈, 재현·채택·수정). 2R(①수정분+②) — 결함 없음.
+
+## app v3.0.0 — 기초상품관리 목록 [복사] 버튼 (2026-12-03)
+- 계기: 사장님 — 기초상품관리에 상품 복사 기능, '수정 / 삭제 / 복사' 로 버튼 하나 더.
+- 구현: Opus 5.5 직접. 새 원격 파일 src/mastercopy.js(app-files, push 만으로 반영 — crx·manifest 변경 없음). 줄마다 [복사] → 새 등록 창(masterItemWriteForm) + 원본 수정폼을 숨은 iframe 으로 렌더해 값 복사(대분류 먼저+change → 중분류 옵션), 원본 사진을 imagesUploadFile 에 첨부, 상단 안내 띠. sKey·검색 상태·등록일·seq/itemNum·goodsseq 는 옮기지 않음. **제출은 하지 않는다**(사장님이 [등록하기]).
+- 실측(라이브, 저장 없음): 등록폼 126칸 ⊂ 수정폼 136칸. 목록 100줄 버튼 부착, seq 7670 클릭 실기 — 86칸 중 불일치 0, 사진 첨부 1, 등록일 오늘, 숨은 iframe 제거 확인. 테스트 창은 등록 없이 닫음.
+- 테스트: tests/mastercopy.test.js 5건 + loader-integrity 고정 목록 갱신. 전체 893 중 892 통과(factory-live-search 1건은 기존 실패).
+- **등급 T1**(데이터 쓰기 없음·push 로 되돌림 가능) — 검수 없음(지침). 🔴 사진 첨부 뒤 실제 [등록하기] 저장 결과는 미확인 — 첫 실사용 때 새 상품에 사진이 붙었는지 확인 필요.

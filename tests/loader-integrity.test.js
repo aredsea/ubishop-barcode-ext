@@ -183,7 +183,8 @@ function dirtyShellPaths(inputs){
     'src/content.js',
     'src/cache-intercept.js',
     'src/statis.js',
-    'src/masterprice.js'
+    'src/masterprice.js',
+    'src/mastercopy.js'
   ], 'LOGIC 번들 구성·순서가 바뀌었다(의도한 변경이면 이 목록을 함께 갱신)');
   // files ↔ sha256 키 집합 일치 — 제거된 파일의 해시 잔재/누락을 잡는다(기존엔 검사 없었음).
   assert.deepStrictEqual(
