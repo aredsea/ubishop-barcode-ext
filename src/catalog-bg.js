@@ -1,0 +1,237 @@
+/* 아틀리에 → 확장 → 등록 계정 자동 로그인 → 상품 GET. 자격증명은 외부 응답에 넣지 않는다. */
+(function () {
+  'use strict';
+  const C = globalThis.ubCatalog;
+  const APP_ORIGIN = 'https://d102-atelier.vercel.app';
+  const SESSION = 'ubCatalogSession';
+  const active = new Map();
+  let connecting = null;
+  function externalSender(sender) {
+    try {
+      const u = new URL(sender.url);
+      return u.origin === APP_ORIGIN && /^\/ubishop(?:\/|\/index\.html)?$/.test(u.pathname) && sender.frameId === 0;
+    } catch (_) { return false; }
+  }
+  function internalSender(sender) {
+    try {
+      const u = new URL(sender.url);
+      return sender.id === chrome.runtime.id && ((u.protocol === 'chrome-extension:' && u.host === chrome.runtime.id)
+        || (/^https?:$/.test(u.protocol) && u.hostname === 'ubdstore.ubshop.biz' && u.pathname === C.PATH && sender.frameId === 0));
+    } catch (_) { return false; }
+  }
+  function portalFrame(sender) {
+    try {
+      const u = new URL(sender.url), top = new URL(sender.tab.url);
+      return u.protocol === 'chrome-extension:' && u.host === chrome.runtime.id && u.pathname === '/pages/catalog.html'
+        && top.origin === APP_ORIGIN && /^\/ubishop(?:\/|\/index\.html)?$/.test(top.pathname);
+    } catch (_) { return false; }
+  }
+  function nativeFrame(sender) {
+    try {
+      const top = new URL(sender.tab.url);
+      return /^https?:$/.test(top.protocol) && top.hostname === 'ubdstore.ubshop.biz' && top.pathname === C.PATH;
+    } catch (_) { return false; }
+  }
+  async function settings() {
+    const s = await chrome.storage.local.get(['ubCatalogEnabled', 'ubCatalogAccount', 'ubClaudeKey', 'ubClaudeModel']);
+    return s;
+  }
+  async function session() { return (await chrome.storage.session.get(SESSION))[SESSION] || null; }
+  async function status() {
+    const s = await settings(), state = await session();
+    const acc = s.ubCatalogAccount && await ubAccount(s.ubCatalogAccount);
+    let flow = await ubGetFlow();
+    if (state && state.flowId && (!flow || flow.flowId !== state.flowId)) flow = null;
+    const ready = !!(state && acc && state.accountId === acc.userid && flow && !flow.active && flow.phase === 'done');
+    return { ok: true, enabled: !!s.ubCatalogEnabled, configured: !!acc, vision: !!s.ubClaudeKey,
+      ready, pending: !!(state && flow && flow.active), error: state && flow && flow.phase === 'failed' ? '자동 로그인에 실패했어요. 확장에서 등록 비밀번호를 확인해 주세요.' : null };
+  }
+  function checkJob(job) { if (job.cancelled) throw new Error('연결을 중단했어요.'); }
+  async function loadTab(tabId, url, signal) {
+    const tab = await chrome.tabs.update(tabId, { url });
+    if (signal.aborted) throw new Error('연결을 중단했어요.');
+    if (tab.status === 'complete') return;
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { cleanup(); reject(new Error('유비샵 화면을 기다리는 중 연결이 끊겼어요. 다시 연결해 주세요.')); }, 20000);
+      function cleanup() { clearTimeout(timer); chrome.tabs.onUpdated.removeListener(done); signal.removeEventListener('abort', aborted); }
+      function aborted() { cleanup(); reject(new Error('연결을 중단했어요.')); }
+      function done(id, info) { if (id === tabId && info.status === 'complete') { cleanup(); resolve(); } }
+      chrome.tabs.onUpdated.addListener(done);
+      signal.addEventListener('abort', aborted, { once: true });
+      chrome.tabs.get(tabId).then(t => { if (t.status === 'complete') { cleanup(); resolve(); } }).catch(e => { cleanup(); reject(e); });
+    });
+  }
+  async function parseInTab(tabId, html, url, identity) {
+    await chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED', files: ['src/catalog-core.js'] });
+    const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED',
+      func: (html, url, identity) => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        if (identity) {
+          const e = doc.querySelector('li.user') || doc.querySelector('.user');
+          return e ? e.textContent.replace(/\s*님\s*$/, '').replace(/\s+/g, ' ').trim() : '';
+        }
+        try { return { ok: true, ...globalThis.ubCatalog.parsePage(doc, url) }; }
+        catch (e) { return { ok: false, error: e.message }; }
+      }, args: [html, url, !!identity] });
+    if (!r) throw new Error('상품 목록을 읽지 못했어요. 다시 연결해 주세요.');
+    return r.result;
+  }
+  async function readHtml(url) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const r = await fetch(url, { credentials: 'include', cache: 'no-store', signal: ctrl.signal, redirect: 'follow' });
+      if (!r.ok) throw new Error('유비샵 조회가 지연되고 있어요. 잠시 후 다시 검색해 주세요.');
+      const u = new URL(r.url);
+      if (!['ubdstore.ubshop.biz', 'www.honsu114.com', 'honsu114.com'].includes(u.hostname)) throw new Error('LOGIN_REQUIRED');
+      return ubErp.decodeErpHtml(await r.arrayBuffer(), r.headers.get('content-type'));
+    } finally { clearTimeout(timer); }
+  }
+  async function connectInner(job) {
+    const s = await settings();
+    checkJob(job);
+    if (!s.ubCatalogEnabled) throw new Error('확장 팝업에서 아틀리에 상품 조회를 켜 주세요.');
+    const acc = await ubAccount(s.ubCatalogAccount);
+    checkJob(job);
+    if (!acc) throw new Error('확장 팝업에서 조회용 계정을 선택해 주세요.');
+    const now = await status();
+    if (now.pending) return now;
+    if (now.ready) { try { await assertAccount(); checkJob(job); return now; } catch (e) { if (e.message !== 'LOGIN_REQUIRED') throw e; } }
+    const flow = await ubGetFlow();
+    const lock = await ubAutoWriterLockRead();
+    checkJob(job);
+    if ((flow && flow.active) || (lock.lock && !lock.expired)) throw new Error('유비샵에서 진행 중인 작업을 마친 뒤 다시 연결해 주세요.');
+    let state = await session(), tab;
+    if (state) { try { tab = await chrome.tabs.get(state.tabId); } catch (_) {} }
+    const ours = tab && (tab.url === 'about:blank' || /^https?:\/\/(?:ubdstore\.ubshop\.biz|(?:www\.)?honsu114\.com)\//.test(tab.url || ''));
+    if (!ours) {
+      checkJob(job);
+      tab = await chrome.tabs.create({ url: 'about:blank', active: false });
+      state = { tabId: tab.id, accountId: acc.userid };
+      await chrome.storage.session.set({ [SESSION]: state });
+    }
+    job.tabId = tab.id; checkJob(job);
+    await loadTab(tab.id, 'https://www.honsu114.com/mall/main.ubs', job.ctrl.signal);
+    checkJob(job);
+    const probe = await ubExec(tab.id, UB_PROBE);
+    if (!probe.ok || !probe.value || probe.value.ambiguous) throw new Error('유비샵 로그인 화면을 확인하지 못했어요. 다시 연결해 주세요.');
+    const p = probe.value;
+    if (!(p.hasLogout && acc.loginName && fsmNormName(p.loginName) === fsmNormName(acc.loginName))) {
+      const tabs = await chrome.tabs.query({});
+      if (tabs.some(t => t.id !== tab.id && /^https?:\/\/(?:ubdstore\.ubshop\.biz|(?:www\.)?honsu114\.com)\//.test(t.url || ''))) {
+        throw new Error('다른 유비샵 계정의 탭이 열려 있어요. 같은 계정을 선택하거나 유비샵 탭을 닫고 연결해 주세요.');
+      }
+    }
+    checkJob(job);
+    const result = await startSwitch({ tabId: tab.id, accountId: acc.userid }, () => job.cancelled);
+    job.flowId = result.flowId;
+    if (job.cancelled) { if (result.flowId) await ubCancelSwitch({ flowId: result.flowId }, null); checkJob(job); }
+    if (!result.ok) throw new Error('자동 로그인을 시작하지 못했어요. 확장의 계정을 확인해 주세요.');
+    await chrome.storage.session.set({ [SESSION]: { tabId: tab.id, accountId: acc.userid, flowId: result.flowId, owner: job.owner } });
+    return status();
+  }
+  async function connect(sender) {
+    if (connecting) return connecting.promise;
+    const job = { owner: sender.tab.id, cancelled: false, ctrl: new AbortController() };
+    connecting = job; job.promise = connectInner(job);
+    try { return await job.promise; } finally { if (connecting === job) connecting = null; }
+  }
+  async function assertAccount() {
+    const s = await settings(), state = await session(), st = await status();
+    if (!s.ubCatalogEnabled || !st.ready || !state) throw new Error('LOGIN_REQUIRED');
+    const acc = await ubAccount(state.accountId);
+    if (!acc || !acc.loginName) throw new Error('LOGIN_REQUIRED');
+    const name = await parseInTab(state.tabId, await readHtml('https://www.honsu114.com/mall/main.ubs'), 'https://www.honsu114.com/mall/main.ubs', true);
+    if (fsmNormName(name) !== fsmNormName(acc.loginName)) throw new Error('LOGIN_REQUIRED');
+    return state;
+  }
+  async function search(msg, external, sender) {
+    const lock = await ubAutoWriterLockRead();
+    if (lock.lock && !lock.expired) throw new Error('유비샵에서 진행 중인 등록·수정 작업을 마친 뒤 다시 검색해 주세요.');
+    let state;
+    if (external) state = await assertAccount();
+    else state = { tabId: sender.tab.id };
+    const url = C.searchUrl(msg);
+    const result = await parseInTab(state.tabId, await readHtml(url), url);
+    if (!result.ok) throw new Error(result.error);
+    if (external) await assertAccount();
+    return result;
+  }
+  async function image(value, external) {
+    if (external && !(await status()).ready) throw new Error('LOGIN_REQUIRED');
+    const url = C.imageUrl(value);
+    if (!url) throw new Error('상품 사진 경로를 확인해 주세요.');
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const r = await fetch(url, { credentials: 'include', cache: 'force-cache', signal: ctrl.signal, redirect: 'error' });
+      if (!r.ok) throw new Error('상품 사진을 읽지 못했어요.');
+      const type = (r.headers.get('content-type') || '').split(';')[0];
+      if (!/^image\/(jpeg|png|gif|webp)$/.test(type)) throw new Error('상품 사진 형식을 확인해 주세요.');
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      if (bytes.length > 3 * 1024 * 1024) throw new Error('상품 사진이 3MB를 넘어요.');
+      let binary = ''; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return { ok: true, data: 'data:' + type + ';base64,' + btoa(binary) };
+    } finally { clearTimeout(timer); }
+  }
+  async function vision(msg, sender) {
+    const s = await settings();
+    if (!s.ubClaudeKey) throw new Error('확장 팝업에서 Claude API 키를 저장해 주세요.');
+    const body = C.visionBody(msg.image, msg.candidates, s.ubClaudeModel, msg.sheet);
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(body))))).map(b => b.toString(16).padStart(2, '0')).join('');
+    const cached = (await chrome.storage.session.get('ubVisionCache')).ubVisionCache || {};
+    if (cached[digest] && Date.now() - cached[digest].at < 10 * 60 * 1000) return { ok: true, matches: cached[digest].matches, cached: true, usage: { input: 0, output: 0 } };
+    const id = sender.tab.id;
+    if (active.has(id)) throw new Error('사진을 비교 중이에요. 잠시 기다려 주세요.');
+    const ctrl = new AbortController(); active.set(id, ctrl);
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', 'x-api-key': s.ubClaudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) });
+      if (!r.ok) {
+        const messages = { 401: 'Claude API 키를 확인해 주세요.', 403: 'Claude API 사용 권한을 확인해 주세요.', 429: 'Claude 사용량 한도에 도달했어요. 잠시 후 다시 검색해 주세요.', 400: 'Claude 모델 이름이나 사진 형식을 확인해 주세요.' };
+        throw new Error(messages[r.status] || 'Claude 연결이 지연되고 있어요. 잠시 후 다시 검색해 주세요.');
+      }
+      const response = await r.json(), matches = C.parseMatches(response, msg.candidates);
+      const count = key => Math.max(0, Number(response.usage && response.usage[key]) || 0);
+      const usage = { input: count('input_tokens') + count('cache_creation_input_tokens') + count('cache_read_input_tokens'), output: count('output_tokens') };
+      cached[digest] = { at: Date.now(), matches };
+      const recent = Object.fromEntries(Object.entries(cached).filter(([,v]) => Date.now() - v.at < 10 * 60 * 1000).sort((a,b) => b[1].at - a[1].at).slice(0, 128));
+      await chrome.storage.session.set({ ubVisionCache: recent });
+      return { ok: true, matches, usage };
+    } finally { clearTimeout(timer); active.delete(id); }
+  }
+  async function dispatch(msg, sender, external) {
+    if (external && !(await settings()).ubCatalogEnabled) throw new Error('확장 팝업에서 아틀리에 상품 조회를 켜 주세요.');
+    switch (msg.action) {
+      case 'status': return status();
+      case 'connect': if (!external) throw new Error('요청 경로를 확인해 주세요.'); return connect(sender);
+      case 'search': return ubAutoSerialize(() => search(msg, external, sender));
+      case 'image': return image(msg.url, external);
+      case 'vision': if (external) await assertAccount(); return vision(msg, sender);
+      case 'cancel': {
+        const c = active.get(sender.tab.id); if (c) c.abort();
+        const job = connecting;
+        if (job && job.owner === sender.tab.id) {
+          job.cancelled = true; job.ctrl.abort();
+          if (job.flowId) await ubCancelSwitch({ flowId: job.flowId }, null);
+        }
+        const state = await session();
+        if (external && state && state.owner === sender.tab.id) {
+          const flow = await ubGetFlow();
+          if (flow && flow.active && flow.flowId === state.flowId) await ubCancelSwitch({ flowId: state.flowId }, null);
+        }
+        return { ok: true };
+      }
+      default: throw new Error('지원하지 않는 상품 조회 요청이에요.');
+    }
+  }
+  function listener(external) {
+    return (msg, sender, respond) => {
+      if (!msg || msg.source !== 'ub-catalog') return;
+      if (!(external ? externalSender(sender) : internalSender(sender) && (portalFrame(sender) || nativeFrame(sender)))) { respond({ ok: false, error: '허용되지 않은 요청이에요.' }); return false; }
+      dispatch(msg, sender, external || portalFrame(sender)).then(respond).catch(e => respond({ ok: false, error: e.name === 'AbortError' ? '요청을 중단했어요. 다시 검색할 수 있어요.' : String(e.message || e) }));
+      return true;
+    };
+  }
+  chrome.runtime.onMessage.addListener(listener(false));
+  chrome.runtime.onMessageExternal.addListener(listener(true));
+})();

@@ -953,10 +953,11 @@ async function ubOnWatchdogAlarm(alarm) {
   await ubStep(flow.tabId, flow.flowId);
 }
 
-async function startSwitch(msg) {
+async function startSwitch(msg, isCancelled) {
   const tabId = msg.tabId;
   if (tabId == null) return { ok: false, error: 'no tab' };
   const acc = await ubAccount(msg.accountId);
+  if (isCancelled && isCancelled()) return { ok: false, error: 'cancelled' };
   if (!acc) return { ok: false, error: 'account not found' };
   // 진단 — 팝업이 요청한 accountId 가 어느 계정으로 해석됐는지 확인(전환 대상 = target).
   ubLog('target', { requested: msg.accountId, useridPrefix: String(acc.userid).slice(0, 4), loginName: acc.loginName || null });
@@ -980,7 +981,9 @@ async function startSwitch(msg) {
   };
   _ubActiveFlowId = flow.flowId;
   await ubSetFlow(flow);
+  if (isCancelled && isCancelled()) { await ubTerminal(flow, 'failed', 'user_cancelled', 'user_cancelled', Date.now()); return { ok: false, error: 'cancelled' }; }
   await ubShowSwitchOverlay(flow);
+  if (isCancelled && isCancelled()) { await ubTerminal(flow, 'failed', 'user_cancelled', 'user_cancelled', Date.now()); return { ok: false, error: 'cancelled' }; }
   ubArmWatchdog();
   ubStep(tabId, flow.flowId);
   return { ok: true, flowId: flow.flowId };
@@ -1835,3 +1838,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   arrivalCheck({ force: true }).then((r) => sendResponse({ ok: !!(r && r.ok), error: (r && r.error) || '' }));
   return true;
 });
+
+// 상품 조회는 별도 모듈로 격리한다. 위 로그인·writer lock 초기화 이후에 로드한다.
+importScripts('erp.js', 'catalog-core.js', 'catalog-bg.js');

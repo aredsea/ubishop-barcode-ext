@@ -88,6 +88,19 @@
   </div>
   <button id="arrivalList" style="width:100%;margin-bottom:4px;padding:8px;background:#eef4f8;color:#0f6f8c;border:1px solid #9ec9d8;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">입고 지연 목록</button>
 
+  <section style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px" aria-label="상품 조회와 Claude 설정">
+    <div class="row"><div class="label"><label class="name" for="catalogEnabled">아틀리에 상품 조회</label><span class="desc">아틀리에 로그인 없이 등록 계정으로 자동 접속해요</span></div><label class="sw"><input id="catalogEnabled" type="checkbox"><span class="track"></span></label></div>
+    <label for="catalogAccount" style="display:block;font-size:12px;margin:8px 0 4px">자동 조회에 쓸 계정</label>
+    <select id="catalogAccount" style="width:100%;min-height:40px;font-size:13px"><option value="">아래 계정 빠른 전환에서 먼저 등록해요</option></select>
+    <p class="acct-note">계정은 이 PC에서만 사용해요. 다른 계정으로 작업 중인 탭이 있으면 자동 전환을 멈춰요.</p>
+    <label for="claudeKey" style="display:block;font-size:12px;margin:12px 0 4px">Claude API 키 <span id="claudeKeyState"></span></label>
+    <input id="claudeKey" type="password" autocomplete="new-password" placeholder="새 키를 입력해요" style="width:100%;min-height:40px;padding:8px;font-size:13px">
+    <label for="claudeModel" style="display:block;font-size:12px;margin:8px 0 4px">이미지 비교 모델</label>
+    <input id="claudeModel" type="text" value="claude-sonnet-5-5" autocomplete="off" style="width:100%;min-height:40px;padding:8px;font-size:13px">
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="claudeSave" type="button" style="min-height:40px;flex:1">설정 저장</button><button id="claudeRemove" type="button" style="min-height:40px">키 지우기</button></div>
+    <p id="catalogSettingsMessage" role="status" class="acct-note">키는 이 PC 확장에 저장하고 웹페이지에 전달하지 않아요. 사진 64개씩 묶어 후보를 추리고 상위 후보만 다시 비교해요.</p>
+    <a href="https://d102-atelier.vercel.app/ubishop/" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 0;color:var(--fg)">유비샵 상품 검색 열기</a>
+  </section>
   <div class="foot">변경 후 유비샵 페이지를 새로고침하면 확실히 반영됩니다.</div>
 
   <style>
@@ -141,5 +154,6 @@
   </div>
 
   <script src="popup.js"></script>
+  <script src="catalog-settings.js"></script>
 </body>
 </html>

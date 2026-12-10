@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D102 유비샵 상품 검색</title><link rel="stylesheet" href="catalog.css"></head>
+<body>
+  <main>
+    <header><div><p class="eyebrow">D102 · UBISHOP</p><h1>상품 검색</h1></div><span id="connection" role="status">연결 확인 중이에요</span></header>
+    <p id="intro">등록한 유비샵 계정으로 상품을 찾아요. 아틀리에 로그인은 필요 없어요.</p>
+    <div class="tabs" role="tablist" aria-label="검색 방법"><button type="button" role="tab" id="text-tab" aria-selected="true" aria-controls="text-panel">상품명·코드 검색</button><button type="button" role="tab" id="image-tab" aria-selected="false" aria-controls="image-panel" tabindex="-1">이미지 검색</button></div>
+    <section id="text-panel" role="tabpanel" aria-labelledby="text-tab">
+      <form id="search-form" class="searchbar"><label class="sr" for="field">검색 항목</label><select id="field"><option value="name">상품명</option><option value="code">상품코드</option></select><label class="sr" for="query">검색어</label><input id="query" type="search" placeholder="상품명이나 코드를 입력해요" maxlength="100" autocomplete="off"><button class="primary" type="submit" id="search">상품 찾기</button></form>
+    </section>
+    <section id="image-panel" role="tabpanel" aria-labelledby="image-tab" hidden>
+      <div class="photo-input"><label for="photo" class="drop" id="drop"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg><strong>제품 사진을 올려요</strong><span>파일 선택 · 끌어놓기 · 붙여넣기</span><input id="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><div id="preview-wrap" hidden><img id="preview" alt="검색할 제품 사진" width="144" height="144"><button type="button" id="remove-photo">사진 지우기</button></div></div>
+      <div class="image-controls"><label for="scope">비교 범위</label><select id="scope"><option value="page">검색 조건의 앞 100개</option><option value="all">검색 조건 전체</option></select><button class="primary" type="button" id="image-search" disabled>사진으로 찾기</button></div>
+      <p class="hint" id="estimate">위 검색어와 기초상품관리의 필터를 적용해요. 사진을 비교하면 Claude API 사용료가 발생해요.</p>
+      <p class="hint">올린 사진과 비교 대상 상품 사진만 Claude로 보내요. 유사도는 동일 상품일 확률이 아니에요.</p>
+    </section>
+    <div class="progress-row"><p id="message" role="status" aria-live="polite">검색할 상품명이나 사진을 골라 주세요.</p><button id="stop" type="button" hidden>중단</button><button id="reconnect" type="button" hidden>다시 연결</button></div>
+    <div id="results" class="results" aria-label="검색한 상품"></div>
+    <nav id="paging" aria-label="검색 결과 페이지" hidden><button id="prev" type="button">이전</button><span id="page-label"></span><button id="next" type="button">다음</button></nav>
+  </main>
+  <script src="../src/catalog-core.js"></script><script src="catalog.js"></script>
+</body></html>

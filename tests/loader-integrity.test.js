@@ -76,7 +76,9 @@ const ROOT = path.join(__dirname,'..');
 //  build-shell-index.ps1 의 $patterns 와 같은 순서.
 const SHELL_PATTERNS = [
   'manifest.json','src/loader.js','src/localbridge.js','src/fsm.js','src/background.js',
-  'src/skin.js','popup/popup.html','popup/popup.js','rules/cache.json',
+  'src/catalog-core.js','src/catalog-bg.js','src/catalog-tab.js',
+  'pages/catalog.html','pages/catalog.css','pages/catalog.js',
+  'src/skin.js','popup/popup.html','popup/popup.js','popup/catalog-settings.js','rules/cache.json',
   //  4.2.0 판매처 주문 가져오기(SHELL 채널 — content_scripts 로 직접 싣는다)
   'src/erp.js','src/orderimport-core.js','src/orderimport-erp.js','src/orderimport.js','src/orderimport-xls.js','vendor/xlsx.full.min.js',
   //  4.3.0 GS샵 판매 처리 가져오기
