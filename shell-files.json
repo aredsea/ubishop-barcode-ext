@@ -1,9 +1,9 @@
 {
-  "version": "4.6.7",
+  "version": "4.6.8",
   "files": [
     {
       "path": "manifest.json",
-      "sha256": "d87bfbe47f14bc05ed4936bd4c67fb577a277a2ecea3dbca2807da29e88968e0"
+      "sha256": "414fbae7c9ce2efeca8049fc1d9e395e644e9b1dc7ab8c62cb1e291827c5d11b"
     },
     {
       "path": "src/loader.js",
@@ -35,19 +35,23 @@
     },
     {
       "path": "src/catalog-tab.js",
-      "sha256": "e5d631b98e5f517c6e97fd5f52d0be9ade98ead333a2b5bfc45af8fa4ea91fec"
+      "sha256": "267bd2cf2f4a66f4846737b3e6e047c6aef460051174309b25f110c29be7e16c"
     },
     {
       "path": "pages/catalog.html",
-      "sha256": "8b687afdd15a3abdf61202ad32b5731f9338903fa5b2be72b2d1bc8bf42671a7"
+      "sha256": "4b6ec74cae5a44ae2c5aa77a4077f2f2c6f64ee6448ef8cf8ed27081d3cfff0a"
     },
     {
       "path": "pages/catalog.css",
-      "sha256": "7d81851ee1435c5794676e8ce505ae2965c15f0ed76fee82ca31e2ef2c8340a3"
+      "sha256": "7134241d8c1e2ff41707043199758d2af8d45a81851d90995b50fb84cef3e033"
     },
     {
       "path": "pages/catalog.js",
-      "sha256": "40ab6a483a72821ee89c397462ba3888e1388715b4d262124339a294114d46d2"
+      "sha256": "0b9ceb184214a8b741b70eb76fcb3283dcb6b2572ea88760d3a7519db1c5e9be"
+    },
+    {
+      "path": "vendor/qrcode.js",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
     },
     {
       "path": "src/skin.js",

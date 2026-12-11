@@ -26,6 +26,7 @@ $patterns = @(
   'pages/catalog.html',
   'pages/catalog.css',
   'pages/catalog.js',
+  'vendor/qrcode.js',
   'src/skin.js',
   'popup/popup.html',
   'popup/popup.css',

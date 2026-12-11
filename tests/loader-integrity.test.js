@@ -77,7 +77,7 @@ const ROOT = path.join(__dirname,'..');
 const SHELL_PATTERNS = [
   'manifest.json','src/loader.js','src/localbridge.js','src/fsm.js','src/background.js',
   'src/catalog-core.js','src/order-lookup-core.js','src/catalog-bg.js','src/catalog-tab.js',
-  'pages/catalog.html','pages/catalog.css','pages/catalog.js',
+  'pages/catalog.html','pages/catalog.css','pages/catalog.js','vendor/qrcode.js',
   'src/skin.js','popup/popup.html','popup/popup.css','popup/popup.js','popup/catalog-settings.js','rules/cache.json',
   //  4.2.0 판매처 주문 가져오기(SHELL 채널 — content_scripts 로 직접 싣는다)
   'src/erp.js','src/orderimport-core.js','src/orderimport-erp.js','src/orderimport.js','src/orderimport-xls.js','vendor/xlsx.full.min.js',

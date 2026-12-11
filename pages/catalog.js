@@ -26,6 +26,7 @@
     busy = value;
     for (const id of ['query', 'field', 'search', 'photo', 'scope', 'remove-photo', 'text-tab', 'image-tab']) $(id).disabled = value;
     $('image-search').disabled = value || !photo;
+    $('phone-open').disabled = value;
     $('stop').hidden = !value;
     $('results').setAttribute('aria-busy', String(value));
     $('paging').hidden = value || tabMode === 'image' || total <= 100;
@@ -135,6 +136,7 @@
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', .82);
   }
+  function showPhoto(on) { $('preview').hidden = !on; $('drop-empty').hidden = on; $('remove-photo').hidden = !on; $('drop').classList.toggle('filled', on); }
   async function setPhoto(file) {
     if (busy || !file) return;
     if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 15 * 1024 * 1024) return message('JPG·PNG·WebP·GIF 사진을 15MB 이하로 올려 주세요.', true);
@@ -144,17 +146,77 @@
     try {
       const data = await resize(previewUrl, 768);
       if (generation !== gen) return;
-      photo = data; $('preview').src = photo; $('preview-wrap').hidden = false; $('image-search').disabled = false;
-      message('사진을 골랐어요. 비교 범위를 정하고 사진으로 찾기를 눌러 주세요.');
+      photo = data; $('preview').src = photo; showPhoto(true); $('image-search').disabled = false;
+      message('사진을 골랐어요. 사진으로 찾기를 눌러 주세요.');
+      return true;
     } catch (e) { if (generation === gen) error(e); }
   }
   $('photo').addEventListener('change', () => setPhoto($('photo').files[0]));
-  $('remove-photo').addEventListener('click', () => { ++generation; photo = ''; $('photo').value = ''; $('preview').removeAttribute('src'); $('preview-wrap').hidden = true; $('image-search').disabled = true; if (previewUrl) URL.revokeObjectURL(previewUrl); });
+  $('remove-photo').addEventListener('click', () => { ++generation; if (phone) phone.image = null; photo = ''; $('photo').value = ''; $('preview').removeAttribute('src'); showPhoto(false); $('image-search').disabled = true; if (previewUrl) URL.revokeObjectURL(previewUrl); message('검색할 제품 사진을 골라 주세요.'); });
   for (const type of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(type, e => { e.preventDefault(); $('drop').classList.toggle('drag', type === 'dragover'); if (type === 'drop') setPhoto(e.dataTransfer.files[0]); });
   document.addEventListener('paste', e => { if (tabMode !== 'image') return; const f = Array.from(e.clipboardData.items).find(i => i.type.startsWith('image/')); if (f) { e.preventDefault(); setPhoto(f.getAsFile()); } });
+  // 휴대폰 사진 받기. 이 창만 read 를 알고, QR 에는 그 해시(send)만 들어간다 — QR 로는 보낼 수만 있다.
+  const PHONE_API = 'https://sshwwwavcbgyiyojngav.supabase.co/functions/v1/ubishop-photo', PHONE_PAGE = 'https://d102-atelier.vercel.app/ubishop/send#';
+  let phone = null, opening = '';
+  async function phoneCall(action, read) {
+    let r;
+    try { r = await fetch(PHONE_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, read }), signal: AbortSignal.timeout(15000), keepalive: action === 'close' }); }
+    catch (_) { throw new Error('인터넷 연결을 확인한 뒤 다시 시도해 주세요.'); }
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(out.error || '휴대폰 연결을 만들지 못했어요. 다시 시도해 주세요.');
+    return out;
+  }
+  function closePhone() {
+    if (phone) { clearTimeout(phone.timer); phoneCall('close', phone.read).catch(() => {}); phone = null; }
+    else if (opening) { phoneCall('close', opening).catch(() => {}); opening = ''; }   // QR 을 만드는 중에 창을 닫은 경우
+    $('phone-live').hidden = true; $('phone-idle').hidden = false;
+  }
+  async function pollPhone(mine) {
+    if (phone !== mine) return;
+    if (Date.now() >= mine.until) { closePhone(); message('QR 코드가 만료됐어요. 필요하면 다시 만들어 주세요.'); return; }
+    if (!document.hidden && !busy) {
+      try {
+        const r = await phoneCall('take', mine.read);
+        if (phone !== mine) return;
+        if (!r.alive) { closePhone(); message('QR 코드가 만료됐어요. 필요하면 다시 만들어 주세요.'); return; }
+        if (r.image) {
+          // 사진을 받는 사이 검색이 시작됐으면 끝난 뒤에 넣는다(서버에는 이미 지워졌다).
+          mine.image = r.image;
+        }
+        $('phone-status').textContent = mine.got ? '사진을 받았어요. 다른 사진을 보내면 바뀌어요.' : '사진을 기다리고 있어요. 10분 동안 쓸 수 있어요.';
+      } catch (e) { if (phone !== mine) return; $('phone-status').textContent = e.message; }
+      if (mine.image && !busy) {
+        const image = mine.image; mine.image = null;
+        try {
+          const bytes = Uint8Array.from(atob(image.slice(image.indexOf(',') + 1)), c => c.charCodeAt(0));
+          mine.got = await setPhoto(new Blob([bytes], { type: 'image/jpeg' }));
+        } catch (_) { mine.got = false; }
+        if (phone !== mine) return;
+        $('phone-status').textContent = mine.got ? '사진을 받았어요. 다른 사진을 보내면 바뀌어요.' : '사진을 열지 못했어요. 휴대폰에서 다시 보내 주세요.';
+      }
+    }
+    mine.timer = setTimeout(() => pollPhone(mine), 2000);
+  }
+  $('phone-open').addEventListener('click', async () => {
+    if (phone) return;
+    const read = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+    opening = read; $('phone-open').disabled = true; $('phone-open').textContent = 'QR 코드를 만들고 있어요…';
+    try {
+      const r = await phoneCall('open', read), qr = qrcode(0, 'L');
+      qr.addData(PHONE_PAGE + r.send); qr.make();
+      $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 0, alt: { text: '휴대폰 사진 보내기 QR 코드' } });
+      phone = { read, until: Date.now() + r.seconds * 1000 - 5000, got: false, image: null, timer: 0 }; opening = '';
+      $('phone-idle').hidden = true; $('phone-live').hidden = false;
+      $('phone-status').textContent = '사진을 기다리고 있어요. 10분 동안 쓸 수 있어요.';
+      pollPhone(phone); $('phone-close').focus();
+    } catch (e) { message(e.message, true); }
+    finally { opening = ''; $('phone-open').disabled = busy; $('phone-open').textContent = 'QR 코드 만들기'; }
+  });
+  $('phone-close').addEventListener('click', () => { closePhone(); $('phone-open').focus(); });
+  addEventListener('pagehide', closePhone);
   function estimate() {
     const n = $('scope').value === 'all' ? total : Math.min(100, total || 100);
-    $('estimate').textContent = (total ? '비교 대상 최대 ' + n.toLocaleString('ko-KR') + '개 · Claude 호출 최대 ' + (Math.ceil(n / C.BATCH_SIZE) + 1) + '회. ' : '') + '64개씩 사진을 묶고 상위 후보만 크게 다시 비교해요. 내부 Claude Vision으로 여러 후보를 추천해요.';
+    $('estimate').textContent = total ? '사진 최대 ' + n.toLocaleString('ko-KR') + '장을 비교해요 (Claude 호출 최대 ' + (Math.ceil(n / C.BATCH_SIZE) + 1) + '회)' : '';
   }
   $('scope').addEventListener('change', estimate);
   async function contactSheet(candidates) {
@@ -229,7 +291,7 @@
   }
   $('image-search').addEventListener('click', imageSearch);
   $('stop').addEventListener('click', () => { ++generation; rpc('cancel').catch(() => {}); setBusy(false); message('중단했어요. 지금까지 찾은 후보는 남겨뒀어요.'); });
-  if (native) { $('intro').textContent = '기초상품관리의 검색 조건 안에서 상품 사진을 비교해요.'; $('connection').textContent = '현재 유비샵 계정 사용'; switchTab('image'); }
+  if (native) { document.body.classList.add('native'); $('intro').textContent = '지금 기초상품관리에 건 검색 조건 안에서 찾아요. 올린 사진과 상품 사진만 Claude로 보내요.'; $('connection').hidden = true; switchTab('image'); }
   document.addEventListener('keydown', e => { if (native && e.key === 'Escape') parent.postMessage({ source: 'ub-catalog-ui', action: 'close' }, new URL(document.referrer).origin); });
   rpc('status').then(s => { if (!native) { $('connection').textContent = s.configured ? '조회할 때 자동으로 연결해요' : '확장에서 조회 계정을 선택해 주세요'; $('reconnect').hidden = !s.configured; if (s.configured) textSearch(1); } }).catch(error);
   estimate();

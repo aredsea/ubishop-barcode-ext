@@ -2,12 +2,16 @@
 (function () {
   'use strict';
   if (window !== window.top || location.pathname !== '/master/item/masterItemList.do' || document.getElementById('ub-catalog-tab')) return;
-  const table = document.querySelector('table.t_tab'), tr = table && (table.querySelector('table tr') || table.querySelector('tr'));
-  if (!tr) return;
-  const cell = document.createElement('td'), button = document.createElement('button');
+  // 유비샵 탭 하나는 배경 그림 세 칸(bg_tab_w1·w2·w3)이다. 같은 칸을 이어 붙여 옆 탭과 모양을 맞춘다.
+  const ends = document.querySelectorAll('table.t_tab td.bg_tab_w3, table.t_tab td.bg_tab_b3'), last = ends[ends.length - 1];
+  if (!last) return;
+  const cells = [1, 2, 3].map(n => { const td = document.createElement('td'); td.className = 'bg_tab_w' + n; return td; });
+  const button = document.createElement('button');
   button.type = 'button'; button.id = 'ub-catalog-tab'; button.textContent = '이미지 검색';
-  button.style.cssText = 'min-height:40px;padding:8px 16px;margin-left:8px;border:1px solid #0d8695;border-radius:999px;background:#e7f5f6;color:#0a6f7c;font:600 13px Pretendard,"Malgun Gothic",sans-serif;cursor:pointer;white-space:nowrap';
-  cell.append(button); tr.append(cell);
+  button.style.cssText = 'display:block;width:90px;height:26px;margin:0;padding:0;border:0;background:none;color:#444;font:inherit;cursor:pointer;white-space:nowrap';
+  button.addEventListener('mouseenter', () => { button.style.textDecoration = 'underline'; });
+  button.addEventListener('mouseleave', () => { button.style.textDecoration = ''; });
+  cells[1].style.width = '90px'; cells[1].append(button); last.after(...cells);
   button.addEventListener('click', () => {
     const existing = document.getElementById('ub-catalog-dialog'); if (existing) return;
     const filters = {};
@@ -21,15 +25,17 @@
     const url = new URL(chrome.runtime.getURL('pages/catalog.html'));
     url.searchParams.set('mode', 'native'); url.searchParams.set('filters', JSON.stringify(filters)); url.searchParams.set('total', count.replace(/,/g, ''));
     const dialog = document.createElement('dialog'); dialog.id = 'ub-catalog-dialog'; dialog.setAttribute('aria-label', '상품 이미지 검색');
-    dialog.style.cssText = 'padding:0;border:1px solid #d4e2e4;border-radius:18px;width:min(1100px,calc(100vw - 24px));max-width:none;height:min(850px,90dvh);max-height:90dvh;overflow:hidden;background:#f4f6f7';
-    const bar = document.createElement('div'); bar.style.cssText = 'display:flex;justify-content:flex-end;padding:8px 12px;background:#f4f6f7';
-    const close = document.createElement('button'); close.type = 'button'; close.textContent = '닫기'; close.style.cssText = 'min-height:40px;padding:8px 18px;border:1px solid #d4e2e4;border-radius:999px;background:#fff;color:#16232a;cursor:pointer';
+    dialog.style.cssText = 'padding:0;border:1px solid #d4e2e4;border-radius:18px;width:min(1100px,calc(100vw - 24px));max-width:none;height:min(860px,92dvh);max-height:92dvh;overflow:hidden;background:#f4f6f7';
+    const close = document.createElement('button'); close.type = 'button'; close.setAttribute('aria-label', '닫기'); close.title = '닫기';
+    close.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    close.style.cssText = 'position:absolute;top:16px;right:20px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:999px;background:transparent;color:#52616a;cursor:pointer';
+    close.addEventListener('mouseenter', () => { close.style.background = 'rgba(15,42,46,.07)'; }); close.addEventListener('mouseleave', () => { close.style.background = 'transparent'; });
     const frame = document.createElement('iframe'); frame.title = 'Claude Vision 상품 이미지 검색'; frame.src = url.href;
-    frame.style.cssText = 'display:block;width:100%;height:calc(100% - 56px);border:0';
+    frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
     function closed() { dialog.close(); dialog.remove(); window.removeEventListener('message', onMessage); button.focus(); }
     function onMessage(e) { if (e.source === frame.contentWindow && e.data && e.data.source === 'ub-catalog-ui' && e.data.action === 'close') closed(); }
     window.addEventListener('message', onMessage); close.addEventListener('click', closed);
     dialog.addEventListener('cancel', e => { e.preventDefault(); closed(); });
-    bar.append(close); dialog.append(bar, frame); document.body.append(dialog); dialog.showModal(); close.focus();
+    dialog.append(frame, close); document.body.append(dialog); dialog.showModal(); frame.focus();
   });
 })();
