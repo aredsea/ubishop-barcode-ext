@@ -1,9 +1,9 @@
 {
-  "version": "4.6.5",
+  "version": "4.6.6",
   "files": [
     {
       "path": "manifest.json",
-      "sha256": "c4d76db2adeae003ede714f4a6bacdf0ca48e076ab6ba77cb8cfe9414b48b013"
+      "sha256": "8fd6876feec613bb946f0bc810071c4592d581744c1f0e6a71a41dab968cd9ad"
     },
     {
       "path": "src/loader.js",
@@ -15,11 +15,11 @@
     },
     {
       "path": "src/fsm.js",
-      "sha256": "09544b98795bee63e51a3c2ab82042bc44f40ceb30f9ef3ed781ec6dbff15c23"
+      "sha256": "903aadb7cefc77c202038d88b1f1fa36cb6d0fc3070343ee57f69efd19929bd8"
     },
     {
       "path": "src/background.js",
-      "sha256": "be81b9f4fd56c1f704aa62867316bfece8966bedb46b73fa5a4078e6774e1224"
+      "sha256": "ae3d59c17bcebb3e89af4f4a9c000a46485ccd0ccc4c710df52d165ce12dedcf"
     },
     {
       "path": "src/catalog-core.js",

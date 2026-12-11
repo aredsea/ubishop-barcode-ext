@@ -724,6 +724,16 @@ function ubQuickRepoll(tabId, flowId) {
   });
 }
 
+// 로그아웃 단계에서 기다리는 동안 1초 뒤 한 번 더 확인한다. 예약은 늘 하나만 둔다.
+let _ubLogoutTimer = null;
+function ubLogoutRepoll(tabId, flowId) {
+  if (_ubLogoutTimer) clearTimeout(_ubLogoutTimer);
+  _ubLogoutTimer = setTimeout(() => {
+    _ubLogoutTimer = null;
+    try { ubStep(tabId, flowId); } catch (_) {}
+  }, 1000);
+}
+
 function ubFlowId(now) {
   return typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : now + '-' + Math.random().toString(36).slice(2);
 }
@@ -747,7 +757,9 @@ function ubObservedPage(probe) {
 function ubTransition(flow, decision, now) {
   const from = flow.phase;
   if (['logout', 'navigateLogin', 'fillLogin', 'navigatePms'].includes(decision.action)) {
-    flow.attempts[from] = (flow.attempts[from] || 0) + 1;
+    // 로그아웃 재시도는 따로 센다 — 같은 칸에 세면 뒤이은 로그인 화면 이동이 시도 상한에 걸린다.
+    const key = decision.action === 'logout' && from === 'loggingOut' ? 'logoutRetry' : from;
+    flow.attempts[key] = (flow.attempts[key] || 0) + 1;
   }
   if (decision.setSubmittedFor) flow.submittedFor = decision.setSubmittedFor;
   if (decision.nextPhase && decision.nextPhase !== from) {
@@ -822,6 +834,7 @@ async function ubApplyDecision(flow, probe, decision, now) {
   if (decision.action === 'wait') {
     await ubSetFlow(flow);
     ubArmWatchdog();
+    if (flow.phase === 'loggingOut') ubLogoutRepoll(flow.tabId, flow.flowId);
     return;
   }
   if (decision.action === 'fail') {
@@ -870,6 +883,7 @@ async function ubApplyDecision(flow, probe, decision, now) {
   }
 
   if (_ubActiveFlowId !== flow.flowId) return;
+  const logoutRetry = decision.action === 'logout' && flow.phase === 'loggingOut';
   ubTransition(flow, decision, now);
   await ubSetFlow(flow);
   if (_ubActiveFlowId !== flow.flowId) return;
@@ -879,7 +893,9 @@ async function ubApplyDecision(flow, probe, decision, now) {
   if (decision.action === 'logout') {
     const exec = await ubExec(flow.tabId, UB_DO_LOGOUT);
     if (_ubActiveFlowId !== flow.flowId) return;
-    if (!exec.ok) await ubTerminal(flow, 'failed', 'logout_injection_failed', exec.reason, Date.now());
+    // 재시도는 화면이 넘어가는 순간과 겹칠 수 있다. 못 눌렀어도 끝내지 말고 새 화면을 다시 본다.
+    if (logoutRetry) ubLogoutRepoll(flow.tabId, flow.flowId);
+    else if (!exec.ok) await ubTerminal(flow, 'failed', 'logout_injection_failed', exec.reason, Date.now());
     else if (exec.value && exec.value.via === 'none') {
       await ubTerminal(flow, 'failed', 'logout_no_effect', 'logout_no_effect', Date.now());
     }

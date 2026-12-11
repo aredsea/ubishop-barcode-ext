@@ -98,6 +98,31 @@ test('loggingOut에서 로그아웃 링크가 만료까지 남으면 logout_no_e
   assert.equal(expired.failureCode, 'logout_no_effect');
 });
 
+// 2026-12-11 실측: PMS 로그아웃 뒤 honsu114 홈이 로그인된 채로 떠서 64.9초 멈춘 뒤 실패했다.
+test('loggingOut에서 로그인 상태가 남으면 잠시 기다린 뒤 로그아웃을 다시 누른다', () => {
+  const loggedIn = probe({ hasLogout: true, loginName: 'A' });
+  const f = flow('loggingOut', { lastTransition: { from: 'start', to: 'loggingOut', at: 1000, reason: 'logout' } });
+  assert.equal(decide(f, loggedIn, 1000 + DEADLINE.logoutRetry - 1).action, 'wait');
+  const retry = decide(f, loggedIn, 1000 + DEADLINE.logoutRetry);
+  assert.equal(retry.action, 'logout');
+  assert.equal(retry.nextPhase, 'loggingOut');
+});
+
+test('로그아웃 재시도는 상한까지만 하고 그 뒤에는 마감까지 기다렸다 실패한다', () => {
+  const loggedIn = probe({ hasLogout: true, loginName: 'A' });
+  const f = flow('loggingOut', {
+    attempts: { logoutRetry: DEADLINE.maxAttempts },
+    lastTransition: { from: 'loggingOut', to: 'loggingOut', at: 1000, reason: 'logout' }
+  });
+  assert.equal(decide(f, loggedIn, 20000).action, 'wait');
+  assert.equal(decide(f, loggedIn, DEADLINE.loggingOut + 1).failureCode, 'logout_no_effect');
+});
+
+test('로그아웃 재시도를 다 쓴 뒤 로그아웃돼도 로그인 화면으로 넘어간다', () => {
+  const f = flow('loggingOut', { attempts: { start: 1, logoutRetry: DEADLINE.maxAttempts } });
+  assert.equal(decide(f, probe(), 20000).action, 'navigateLogin');
+});
+
 test('enteringPms가 honsu114로 되튕기면 만료 전 대기하고 만료 뒤 pms_entry_bounced로 실패한다', () => {
   const bounced = probe({ hasLogout: true, hasPms: false, loginName: 'B', pmsHref: 'http://ubdstore.ubshop.biz/pamasLogin.do?sessiontype=newsess' });
   assert.equal(decide(flow('enteringPms'), bounced, DEADLINE.enteringPms).action, 'wait');

@@ -1,6 +1,7 @@
 const DEADLINE = Object.freeze({
   start: 15000,
   loggingOut: 45000,
+  logoutRetry: 2000,
   toLogin: 45000,
   submitted: 45000,
   enteringPms: 15000,
@@ -51,6 +52,15 @@ function fsmWithAttemptCap(flow, decision) {
   const attempts = flow && flow.attempts || {};
   if ((attempts[flow.phase] || 0) >= DEADLINE.maxAttempts) return fsmFail('max_attempts');
   return decision;
+}
+
+// PMS 로그아웃은 honsu114 쪽 로그인을 남겨 두는 때가 있다(2026-12-11 실측: 홈에 로그인된 채로
+// 64.9초 멈춤). 누른 지 logoutRetry 가 지나도 로그인 상태면 지금 화면에서 다시 로그아웃한다.
+function fsmLogoutRetryDue(flow, now) {
+  const last = flow.lastTransition;
+  const retries = flow.attempts && flow.attempts.logoutRetry || 0;
+  return !!last && last.reason === 'logout' && Number.isFinite(last.at)
+    && now - last.at >= DEADLINE.logoutRetry && retries < DEADLINE.maxAttempts;
 }
 
 function decide(flow, rawProbe, now) {
@@ -133,6 +143,7 @@ function decide(flow, rawProbe, now) {
   }
 
   if (phase === 'loggingOut') {
+    if (probe.hasLogout && !expired && fsmLogoutRetryDue(flow, now)) return { action: 'logout', nextPhase: 'loggingOut' };
     if (probe.hasLogout) return expired ? fsmFail('logout_no_effect') : { action: 'wait' };
     // 착지 경로 무관하게 진행한다 — 로그아웃 후 어느 탭(ERP=ubshop.biz 포함)에서 떨어져도
     // 로그아웃만 됐으면(로그아웃 링크 없음) 로그인 페이지로 네비게이트한다. 무관 호스트는

@@ -39,6 +39,7 @@ let storageState = {};
 const alarms = new Map();
 let executeScript = async () => [{ result: fullProbe() }];
 let updateTab = async () => ({});
+let logoutRepolls = 0;
 
 const fakeChrome = {
   storage: {
@@ -78,14 +79,14 @@ const bg = {};
 
 // eslint-disable-next-line no-new-func
 new Function('exports', 'chrome', 'crypto', 'console', 'normalizeProbe', 'decide',
-  'ubDecrypt', 'ubForeignProbe', 'ubUpgradeFlow', 'ubQuickRepoll',
+  'ubDecrypt', 'ubForeignProbe', 'ubUpgradeFlow', 'ubQuickRepoll', 'ubLogoutRepoll',
   BG_CONSTS.map(name => extractConst(BG, name, 'background.js')).join('\n') + '\n' +
   'let _ubActiveFlowId = null;\n' +
   BG_FNS.map(name => extractFn(BG, name, 'background.js')).join('\n') + '\n' +
   [...BG_CONSTS, ...BG_FNS].map(name => `exports.${name} = ${name};`).join('\n') + '\n' +
   'exports.setActiveFlowId = value => { _ubActiveFlowId = value; };'
 )(bg, fakeChrome, { randomUUID: () => 'generated-flow' }, { log() {} }, normalizeProbe, decide,
-  async () => 'test-password', async () => null, async flow => flow, () => {});
+  async () => 'test-password', async () => null, async flow => flow, () => {}, () => { logoutRepolls += 1; });
 
 function fullProbe(patch) {
   return {
@@ -112,6 +113,7 @@ function reset(state) {
   bg.setActiveFlowId(null);
   executeScript = async () => [{ result: fullProbe() }];
   updateTab = async () => ({});
+  logoutRepolls = 0;
 }
 
 const tests = [];
@@ -219,6 +221,64 @@ test('로그아웃 주입 결과가 없어도 호환성을 위해 흐름을 유�
   }, Date.now());
   assert.equal(storageState.ubLoginFlow.active, true);
   assert.equal(storageState.ubLoginFlow.phase, 'loggingOut');
+});
+
+test('PMS 로그아웃 뒤 홈이 로그인 상태면 로그아웃을 다시 눌러 로그인 화면까지 간다', async () => {
+  const old = Date.now() - 5000;
+  const flow = activeFlow({
+    phase: 'loggingOut', submittedFor: null, enteredAt: old, startedAt: old, attempts: { start: 1 },
+    lastTransition: { from: 'start', to: 'loggingOut', at: old, reason: 'logout' }
+  });
+  reset({ ubLoginFlow: flow });
+  let loggedIn = true;
+  let clicks = 0;
+  const urls = [];
+  updateTab = async (_, options) => { urls.push(options.url); };
+  executeScript = async options => {
+    if (options.func === bg.UB_PROBE) {
+      return [{ result: fullProbe(loggedIn ? { hasLogout: true, loginName: 'A' } : {}) }];
+    }
+    if (options.func === bg.UB_DO_LOGOUT) { clicks += 1; loggedIn = false; return [{ result: { via: 'href' } }]; }
+    return [{ result: {} }];
+  };
+  await bg.ubStep(flow.tabId, flow.flowId);
+  assert.equal(clicks, 1);
+  assert.equal(storageState.ubLoginFlow.phase, 'loggingOut');
+  assert.deepEqual(storageState.ubLoginFlow.attempts, { start: 1, logoutRetry: 1 });
+  await bg.ubStep(flow.tabId, flow.flowId);
+  assert.equal(storageState.ubLoginFlow.phase, 'toLogin');
+  assert.deepEqual(urls, [bg.UB_LOGIN_URL]);
+});
+
+test('로그아웃 재시도가 화면 이동과 겹쳐 실패해도 흐름을 끝내지 않고 다시 확인한다', async () => {
+  for (const outcome of ['reject', 'none']) {
+    const flow = activeFlow({ phase: 'loggingOut', submittedFor: null });
+    reset({ ubLoginFlow: flow });
+    bg.setActiveFlowId(flow.flowId);
+    executeScript = async options => {
+      if (options.func !== bg.UB_DO_LOGOUT) return [{ result: {} }];
+      if (outcome === 'reject') throw new Error('frame removed');
+      return [{ result: { via: 'none' } }];
+    };
+    await bg.ubApplyDecision(flow, fullProbe({ hasLogout: true, loginName: 'A' }), {
+      action: 'logout', nextPhase: 'loggingOut'
+    }, Date.now());
+    assert.equal(storageState.ubLoginFlow.active, true, outcome);
+    assert.equal(logoutRepolls, 1, outcome);
+  }
+});
+
+test('로그아웃 단계에서 기다릴 때는 알람을 기다리지 않고 곧 다시 확인한다', async () => {
+  const flow = activeFlow({ phase: 'loggingOut', submittedFor: null });
+  reset({ ubLoginFlow: flow });
+  bg.setActiveFlowId(flow.flowId);
+  await bg.ubApplyDecision(flow, fullProbe({ hasLogout: true }), { action: 'wait' }, Date.now());
+  assert.equal(logoutRepolls, 1);
+  const other = activeFlow();
+  reset({ ubLoginFlow: other });
+  bg.setActiveFlowId(other.flowId);
+  await bg.ubApplyDecision(other, fullProbe(), { action: 'wait' }, Date.now());
+  assert.equal(logoutRepolls, 0);
 });
 
 test('탭 네비게이션 reject는 기다리지 않고 tab_gone으로 끝난다', async () => {
