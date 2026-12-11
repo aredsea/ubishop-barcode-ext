@@ -35,7 +35,7 @@ function harness() {
   const local = {ubCatalogEnabled:true,ubCatalogAccount:'account',ubClaudeKey:'test-key'}, session = {}, listeners = {}, network = [];
   const store = data => ({get:async k=>Object.fromEntries((Array.isArray(k)?k:[k]).map(key=>[key,data[key]])),set:async p=>Object.assign(data,p)});
   const sandbox = { console, URL, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, crypto:webcrypto, btoa, ubCatalog:C,
-    chrome:{runtime:{id:'ext-id',getManifest:()=>({version:'4.6.6'}),onMessage:{addListener:fn=>listeners.internal=fn},onMessageExternal:{addListener:fn=>listeners.external=fn}},storage:{local:store(local),session:store(session)}},
+    chrome:{runtime:{id:'ext-id',getManifest:()=>({version:'4.6.7'}),onMessage:{addListener:fn=>listeners.internal=fn},onMessageExternal:{addListener:fn=>listeners.external=fn}},storage:{local:store(local),session:store(session)}},
     ubAccount:async()=>({userid:'account',loginName:'등록계정'}),ubGetFlow:async()=>({phase:'done',active:false,accountId:'account'}),ubAutoSerialize:fn=>fn(),
     fetch:async(url,opts)=>{ network.push({url,opts}); return {ok:true,json:async()=>({stop_reason:'end_turn',content:[{type:'text',text:'{"matches":[{"seq":"1","score":90,"reason":"형태 유사"}]}'}]})}; }
   };
@@ -100,6 +100,29 @@ function connectionHarness() {
   h.external={url:'https://d102-atelier.vercel.app/ubishop/',frameId:0,tab:{id:10}};
   return Object.assign(h,{switched:()=>switched});
 }
+//  유비샵은 상품 사진에 Content-Type 을 보내지 않는다(2026-12-11 라이브). 파일 앞부분으로 형식을 가린다.
+test('사진 형식은 응답 헤더가 아니라 파일 내용으로 가린다',async()=>{
+  const h=connectionHarness(), sender={url:'http://ubdstore.ubshop.biz/master/item/masterItemList.do',frameId:0,tab:{id:10}};
+  h.sandbox.btoa=btoa; const url='http://ubdstore.ubshop.biz/upload/catalog/1/s_1.JPG';
+  h.sandbox.chrome.runtime.id=h.sandbox.chrome.runtime.id||'x';
+  const ask=async(bytes,type)=>{ h.sandbox.fetch=async()=>({ok:true,url,headers:{get:()=>type},arrayBuffer:async()=>new Uint8Array(bytes).buffer}); return h.send({action:'image',url},h.sales,true); };
+  h.sales=h.external; erp(h,{user:'등록계정'}); h.sandbox.ubAccount=async()=>({userid:'account',loginName:'등록계정'});
+  h.sandbox.chrome.tabs.get=async()=>({id:99,url:'http://ubdstore.ubshop.biz/main.do'});
+  assert.equal((await h.send({action:'connect'},h.external,true)).ready,true);
+  const webp=[0x52,0x49,0x46,0x46,0,0,0,0,0x57,0x45,0x42,0x50];
+  for(const [bytes,mime] of [[[0xff,0xd8,0xff,0xe0],'jpeg'],[[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a],'png'],[[0x47,0x49,0x46,0x38,0x39,0x61],'gif'],[webp,'webp']])
+    for(const type of [null,'application/octet-stream']){ const r=await ask(bytes,type); assert.equal(r.ok,true,mime+' '+r.error); assert.ok(r.data.startsWith('data:image/'+mime+';base64,')); }
+  for(const type of [null,'image/jpeg']){ const r=await ask([...Buffer.from('<html>로그인')],type); assert.equal(r.ok,false); assert.match(r.error,/사진 형식/); }
+});
+test('연결을 준비하는 동안 예전 로그인 기록을 이번 결과로 읽지 않는다',async()=>{
+  for(const phase of ['failed','done']){
+    const h=connectionHarness(); erp(h,{user:''}); h.sandbox.ubGetFlow=async()=>({flowId:'old',active:false,phase});
+    h.sandbox.ubAccount=async()=>({userid:'account',loginName:'등록계정'});
+    let mid; h.sandbox.ubExec=async()=>{ mid=await h.send({action:'status'},h.external,true); return {ok:true,value:{ambiguous:false,hasLogout:false,loginName:''}}; };
+    await h.send({action:'connect'},h.external,true);
+    assert.equal(mid.ready,false,phase); assert.equal(mid.error,null,phase);
+  }
+});
 test('혼수114 비로그인 상태여도 다른 유비샵 작업 탭이 있으면 자동 전환하지 않는다',async()=>{
   const h=connectionHarness(); h.sandbox.chrome.tabs.query=async()=>[{id:7,url:'http://ubdstore.ubshop.biz/order/item/orderItemWriteForm.do'}];
   const r=await h.send({action:'connect'},h.external,true);

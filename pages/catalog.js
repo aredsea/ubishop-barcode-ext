@@ -202,7 +202,7 @@
           if (seen.has(product.seq)) continue; seen.add(product.seq); scanned++; pool.set(product.seq, product);
           if (!product.image) { skipped++; continue; }
           let data;
-          try { data = await picture(product); }
+          try { data = await picture(product); if (data) await bitmap(data); }   // 깨진 사진 한 장이 검색 전체를 멈추지 않게 여기서 거른다.
           catch (_) { skipped++; continue; }
           if (gen !== generation) return;
           if (!data) { skipped++; continue; }

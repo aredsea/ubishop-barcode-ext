@@ -47,7 +47,7 @@
     const s = await settings(), state = await session();
     const acc = s.ubCatalogAccount && await ubAccount(s.ubCatalogAccount);
     let flow = await ubGetFlow();
-    if (state && state.flowId && (!flow || flow.flowId !== state.flowId)) flow = null;
+    if (state && (!flow || flow.flowId !== state.flowId)) flow = null;   // 이 연결이 시작한 로그인만 본다.
     const ready = !!(state && acc && state.accountId === acc.userid && (state.direct || (flow && !flow.active && flow.phase === 'done')));
     return { ok: true, version: chrome.runtime.getManifest().version, enabled: !!s.ubCatalogEnabled, configured: !!acc, vision: true,
       ready, pending: !!(state && !state.direct && flow && flow.active), error: state && !state.direct && flow && flow.phase === 'failed' ? '자동 로그인에 실패했어요. 확장에서 등록 비밀번호를 확인해 주세요.' : null };
@@ -204,6 +204,14 @@
     if (msg.orderSeq) candidates = candidates.filter(c=>c.orderSeq===String(msg.orderSeq));
     return {ok:true,candidates,partial:r.result.partial,accountRef,checkedAt:new Date().toISOString(),client};
   }
+  //  유비샵은 상품 사진에 Content-Type 을 보내지 않는다(2026-12-11 라이브 확인). 파일 앞부분으로 형식을 가린다.
+  function imageType(b) {
+    const head = String.fromCharCode(...b.subarray(0, 12));
+    if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+    if (head.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+    if (/^GIF8[79]a/.test(head)) return 'image/gif';
+    return /^RIFF[\s\S]{4}WEBP/.test(head) ? 'image/webp' : null;
+  }
   async function image(value, external) {
     if (external && !(await status()).ready) throw new Error('LOGIN_REQUIRED');
     const url = C.imageUrl(value);
@@ -212,9 +220,8 @@
     try {
       const r = await fetch(url, { credentials: 'include', cache: 'force-cache', signal: ctrl.signal, redirect: 'error' });
       if (!r.ok) throw new Error('상품 사진을 읽지 못했어요.');
-      const type = (r.headers.get('content-type') || '').split(';')[0];
-      if (!/^image\/(jpeg|png|gif|webp)$/.test(type)) throw new Error('상품 사진 형식을 확인해 주세요.');
-      const bytes = new Uint8Array(await r.arrayBuffer());
+      const bytes = new Uint8Array(await r.arrayBuffer()), type = imageType(bytes);
+      if (!type) throw new Error('상품 사진 형식을 확인해 주세요.');
       if (bytes.length > 3 * 1024 * 1024) throw new Error('상품 사진이 3MB를 넘어요.');
       let binary = ''; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
       return { ok: true, data: 'data:' + type + ';base64,' + btoa(binary) };

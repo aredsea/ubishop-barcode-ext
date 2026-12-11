@@ -1,9 +1,9 @@
 {
-  "version": "4.6.6",
+  "version": "4.6.7",
   "files": [
     {
       "path": "manifest.json",
-      "sha256": "8fd6876feec613bb946f0bc810071c4592d581744c1f0e6a71a41dab968cd9ad"
+      "sha256": "d87bfbe47f14bc05ed4936bd4c67fb577a277a2ecea3dbca2807da29e88968e0"
     },
     {
       "path": "src/loader.js",
@@ -31,7 +31,7 @@
     },
     {
       "path": "src/catalog-bg.js",
-      "sha256": "37db653df34efa73ea073825dbb6495f21334f97d383f178534054fbbfadd0bb"
+      "sha256": "b9ace50c3a7046117afd0a4f297eba8c64916041168e117deddf21bfd22f517e"
     },
     {
       "path": "src/catalog-tab.js",
@@ -47,7 +47,7 @@
     },
     {
       "path": "pages/catalog.js",
-      "sha256": "39c746d094e7295a1aeec3cafe8f9e052bbba0b3015fa47e2cbf37fc36fac412"
+      "sha256": "40ab6a483a72821ee89c397462ba3888e1388715b4d262124339a294114d46d2"
     },
     {
       "path": "src/skin.js",
