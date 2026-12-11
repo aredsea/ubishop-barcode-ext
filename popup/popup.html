@@ -1,159 +1,52 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-<meta charset="UTF-8">
-<style>
-  :root { --bg:#fff; --fg:#1b1b1b; --sub:#6b7280; --line:#e5e7eb; --on:#35C5F0; --soft:#f7f9fc; }
-  * { box-sizing:border-box; font-family:'Pretendard','Malgun Gothic',sans-serif; }
-  body { width:288px; margin:0; padding:14px; color:var(--fg); background:var(--bg); }
-  .hd { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
-  .hd img { width:24px; height:24px; }
-  .hd .t { font-size:13px; font-weight:700; }
-  .hd .v { font-size:11px; color:var(--sub); margin-left:auto; }
-  .row { display:flex; align-items:center; gap:10px; padding:10px 0; }
-  .row .label { display:flex; flex-direction:column; min-width:0; flex:1; }
-  .row .label .name { font-size:12.5px; font-weight:600; }
-  .row .label .desc { font-size:11px; color:var(--sub); margin-top:2px; line-height:1.35; }
-  .master { border-top:1px solid var(--line); }
-  .sub { margin-left:6px; padding-left:12px; border-left:2px solid var(--line); }
-  .sub.hidden { display:none; }
-  .sub .row { padding:7px 0; }
-  .sub .row .name { font-weight:500; font-size:12px; }
-  .group-t { font-size:10px; font-weight:700; letter-spacing:.04em; color:var(--sub);
-             text-transform:uppercase; padding:8px 0 2px 0; }
-  .sw { margin-left:auto; position:relative; width:42px; height:24px; flex:none; }
-  .sw input { opacity:0; width:0; height:0; }
-  .track { position:absolute; inset:0; background:#cbd5e1; border-radius:999px; transition:.18s; cursor:pointer; }
-  .track::before { content:''; position:absolute; left:3px; top:3px; width:18px; height:18px;
-                   background:#fff; border-radius:50%; transition:.18s; box-shadow:0 1px 2px rgba(0,0,0,.25); }
-  .sw input:checked + .track { background:var(--on); }
-  .sw input:checked + .track::before { transform:translateX(18px); }
-  .sw input:disabled + .track { opacity:.45; cursor:default; }
-  .foot { margin-top:10px; padding:8px 10px; font-size:10.5px; color:var(--sub);
-          line-height:1.5; background:var(--soft); border-radius:8px; }
-  .badge { display:inline-block; padding:1px 6px; font-size:9.5px; font-weight:700;
-           color:#0f8fb8; background:#e0f4fc; border-radius:999px; margin-left:6px; }
-</style>
-</head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D102 유비샵 도구</title><link rel="stylesheet" href="popup.css"></head>
 <body>
-  <div class="hd">
-    <img src="../icons/icon48.png" alt="">
-    <span class="t">유비샵 도구</span>
-    <span class="v" id="ver"></span>
-  </div>
-
-  <div class="row master">
-    <div class="label">
-      <span class="name">유비샵 스킨모드</span>
-      <span class="desc">아래 세부 기능을 켜고 끌 수 있어요</span>
-    </div>
-    <label class="sw"><input type="checkbox" id="skin"><span class="track"></span></label>
-  </div>
-
-  <div class="sub hidden" id="sub">
-    <div class="group-t">실험적</div>
-    <div class="row">
-      <div class="label">
-        <span class="name">전표 자동 캐시</span>
-        <span class="desc">출고/매출 전표를 C드라이브에 누적, 사이드바에서 시작</span>
-      </div>
-      <label class="sw"><input type="checkbox" id="autoSync"><span class="track"></span></label>
-    </div>
-    <div class="row">
-      <div class="label"><span class="name">수정 팝업</span><span class="desc">주문전표 [수정] 클릭 시 창 이동 대신 팝업 편집</span></div>
-      <label class="sw"><input type="checkbox" id="editPopup"><span class="track"></span></label>
-    </div>
-    <div class="row">
-      <div class="label"><span class="name">주문전표 일괄 처리</span><span class="desc">⚠ 본사확인+입고완료 · 일괄취소 버튼을 켭니다. 일괄취소는 출고완료·입고완료·본사확인 건도 출고장 삭제·선택취소·본사확인취소를 거쳐 취소합니다. 실제로 서버에 씁니다(되돌리려면 수동)</span></div>
-      <label class="sw"><input type="checkbox" id="hqConfirm"><span class="track"></span></label>
-    </div>
-    <div class="row">
-      <div class="label"><span class="name">주문 가져오기</span><span class="desc">판매처 주문 화면 사이드바에 이지어드민 xls 가져오기 버튼(실제로 주문을 씁니다)</span></div>
-      <label class="sw"><input type="checkbox" id="orderImport"><span class="track"></span></label>
-    </div>
-    <div class="row">
-      <div class="label"><span class="name">판매 처리 가져오기</span><span class="desc">상품판매 화면 사이드바에 마켓 정산 파일(GS샵·카페24·SSG·스마트스토어·쿠팡·퀸잇·아몬즈·에이블리) 가져오기 버튼(실제로 판매를 처리합니다)</span></div>
-      <label class="sw"><input type="checkbox" id="saleImport"><span class="track"></span></label>
-    </div>
-    <div class="row" style="flex-wrap:wrap">
-      <div class="label" style="flex:1 1 100%"><span class="name">아틀리에 조회 열쇠 <span class="badge" id="ledgerKeyState">없음</span></span><span class="desc">쿠팡·퀸잇·에이블리 등 판매 처리에서 아틀리에 원장으로 고객을 찾을 때 씁니다. 이 PC에만 저장되며 화면에 다시 보이지 않아요. 비우고 저장하면 삭제됩니다</span></div>
-      <input id="ledgerKey" type="password" autocomplete="new-password" placeholder="열쇠 입력" style="flex:1 1 150px;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px">
-      <button id="ledgerKeySave" style="padding:6px 12px;background:var(--on);color:#fff;border:0;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer">저장</button>
-    </div>
-  </div>
-
-  <div class="row" style="border-top:1px solid var(--line)">
-    <div class="label"><span class="name">입고 지연 알림</span><span class="desc">FASHION 미입고 주문이 14영업일을 넘으면 크롬 알림으로 알려요(설치된 PC 모두 기본 켜짐 · 끄면 이 PC만 꺼짐)</span></div>
-    <label class="sw"><input type="checkbox" id="arrivalWatch"><span class="track"></span></label>
-  </div>
-  <button id="arrivalList" style="width:100%;margin-bottom:4px;padding:8px;background:#eef4f8;color:#0f6f8c;border:1px solid #9ec9d8;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">입고 지연 목록</button>
-
-  <section style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px" aria-label="상품 조회와 Claude 설정">
-    <div class="row"><div class="label"><label class="name" for="catalogEnabled">아틀리에 상품 조회</label><span class="desc">아틀리에 로그인 없이 등록 계정으로 자동 접속해요</span></div><label class="sw"><input id="catalogEnabled" type="checkbox"><span class="track"></span></label></div>
-    <label for="catalogAccount" style="display:block;font-size:12px;margin:8px 0 4px">자동 조회에 쓸 계정</label>
-    <select id="catalogAccount" style="width:100%;min-height:40px;font-size:13px"><option value="">아래 계정 빠른 전환에서 먼저 등록해요</option></select>
-    <p class="acct-note">계정은 이 PC에서만 사용해요. 다른 계정으로 작업 중인 탭이 있으면 자동 전환을 멈춰요.</p>
-    <label for="claudeKey" style="display:block;font-size:12px;margin:12px 0 4px">Claude API 키 <span id="claudeKeyState"></span></label>
-    <input id="claudeKey" type="password" autocomplete="new-password" placeholder="새 키를 입력해요" style="width:100%;min-height:40px;padding:8px;font-size:13px">
-    <label for="claudeModel" style="display:block;font-size:12px;margin:8px 0 4px">이미지 비교 모델</label>
-    <input id="claudeModel" type="text" value="claude-sonnet-5-5" autocomplete="off" style="width:100%;min-height:40px;padding:8px;font-size:13px">
-    <div style="display:flex;gap:8px;margin-top:8px"><button id="claudeSave" type="button" style="min-height:40px;flex:1">설정 저장</button><button id="claudeRemove" type="button" style="min-height:40px">키 지우기</button></div>
-    <p id="catalogSettingsMessage" role="status" class="acct-note">키는 이 PC 확장에 저장하고 웹페이지에 전달하지 않아요. 사진 64개씩 묶어 후보를 추리고 상위 후보만 다시 비교해요.</p>
-    <a href="https://d102-atelier.vercel.app/ubishop/" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 0;color:var(--fg)">유비샵 상품 검색 열기</a>
+<header class="header"><div class="wordmark"><span class="brand-mark" aria-hidden="true">D</span><div><strong>D102</strong><span>유비샵 도구</span></div></div><span id="ver" class="version"></span></header>
+<nav class="tabs" role="tablist" aria-label="확장 메뉴"><button id="catalog-tab" type="button" role="tab" aria-controls="catalog-panel" aria-selected="true">아틀리에 연결</button><button id="tools-tab" type="button" role="tab" aria-controls="tools-panel" aria-selected="false" tabindex="-1">유비샵 도구</button></nav>
+<main>
+<section id="catalog-panel" role="tabpanel" aria-labelledby="catalog-tab">
+  <div class="intro"><h1>매출과 유비샵을 연결해요</h1></div>
+  <section class="setting-section" aria-labelledby="connection-title">
+    <div class="section-heading"><h2 id="connection-title">아틀리에 연결</h2><label class="sw"><input id="catalogEnabled" type="checkbox" aria-label="아틀리에 연결 허용"><span class="track"></span></label></div>
+    <div class="field-heading"><label for="catalogAccount">조회용 계정</label><button type="button" class="text-button" id="manageAccounts">계정 관리</button></div>
+    <div class="select-wrap"><select id="catalogAccount"><option value="">조회 계정을 선택해요</option></select><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></div>
+    <p class="hint" id="catalogConnectionHint">유비샵 탭을 미리 열어둘 필요 없어요.</p>
   </section>
-  <div class="foot">변경 후 유비샵 페이지를 새로고침하면 확실히 반영됩니다.</div>
-
-  <style>
-    .acct{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;}
-    .acct .group-t{font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--sub);text-transform:uppercase;padding:2px 0 6px;}
-    .acct-empty{font-size:11px;color:var(--sub);padding:4px 0 8px;}
-    .acct-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);}
-    .acct-meta{display:flex;flex-direction:column;min-width:0;flex:1;}
-    .acct-meta b{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .acct-meta span{font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .acct-go{padding:5px 12px;background:#35C5F0;color:#fff;border:0;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;flex:none;}
-    .acct-del{padding:5px 8px;background:#f3f4f6;color:#9aa4af;border:0;border-radius:6px;font-size:11px;cursor:pointer;flex:none;}
-    .acct-badge{font-size:10px;font-weight:700;color:#0f6f8c;background:#eef4f8;border:1px solid #9ec9d8;border-radius:6px;padding:3px 6px;flex:none;white-space:nowrap;}
-    .acct-cur .acct-meta b{color:#0f6f8c;}
-    .acct-add{width:100%;margin-top:8px;padding:8px;background:#eef4f8;color:#0f6f8c;border:1px dashed #9ec9d8;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;}
-    .acct-form{margin-top:8px;padding:10px;background:var(--soft);border-radius:8px;}
-    .acct-form input{width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-size:12px;font-family:inherit;}
-    .acct-form-btns{display:flex;gap:6px;}
-    .acct-save{flex:1;padding:7px;background:#1f8f52;color:#fff;border:0;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;}
-    .acct-cancel{flex:1;padding:7px;background:#eef1f5;color:#374151;border:0;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;}
-    .acct-note{font-size:10px;color:var(--sub);margin-top:8px;line-height:1.5;}
-  </style>
-  <div class="acct">
-    <div class="group-t">계정 빠른 전환</div>
+  <section class="setting-section" aria-labelledby="vision-title">
+    <div class="section-heading"><h2 id="vision-title">사진으로 상품 찾기</h2><span class="state-label ready">바로 사용</span></div>
+    <p class="hint">유비샵 기초상품관리의 <strong>이미지 검색</strong>에서 사진을 올려요. 비슷한 제품을 유사도 순으로 추천해요.</p>
+    <p class="hint">Claude Vision이 연결되어 있어요. 별도 API 키나 모델 설정은 필요 없어요.</p>
+  </section>
+  <p id="catalogSettingsMessage" role="status" aria-live="polite" class="settings-message"></p>
+  <a class="launch" href="https://d102-atelier.vercel.app/#/sales" target="_blank" rel="noopener noreferrer">매출 현황 열기<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></a>
+  <p class="footer-note">매출 행에서 조회하고 연결해요. D102 검색바에도 함께 보여요.</p>
+</section>
+<section id="tools-panel" role="tabpanel" aria-labelledby="tools-tab" hidden>
+  <section class="setting-section accounts" aria-label="계정 빠른 전환">
+    <div class="section-heading"><h2>계정 빠른 전환</h2><button id="acct-add-btn" class="text-button" type="button">계정 추가</button></div>
     <div id="acct-list"></div>
-    <button id="acct-add-btn" class="acct-add">＋ 계정 추가</button>
-    <div id="acct-form" class="acct-form" style="display:none;">
-      <input id="acct-alias" placeholder="별칭 (예: MD계정)" autocomplete="off">
-      <input id="acct-id" placeholder="아이디" autocomplete="off">
-      <input id="acct-pw" type="password" placeholder="비밀번호" autocomplete="new-password">
-      <div class="acct-form-btns">
-        <button id="acct-save" class="acct-save">저장</button>
-        <button id="acct-cancel" class="acct-cancel">취소</button>
-      </div>
-      <div class="acct-note">비번은 이 PC에 <b>암호화</b> 저장됩니다(평문 아님). [전환] 누르면 자동 로그아웃→해당 계정 자동 로그인. 비번 오답 시 뜨는 캡차만 직접 입력하시면 됩니다.</div>
+    <div id="acct-form" class="acct-form" style="display:none">
+      <label for="acct-alias">별칭</label><input id="acct-alias" placeholder="예: 쇼핑몰" autocomplete="off">
+      <label for="acct-id">아이디</label><input id="acct-id" placeholder="유비샵 아이디" autocomplete="username">
+      <label for="acct-pw">비밀번호</label><input id="acct-pw" type="password" placeholder="유비샵 비밀번호" autocomplete="new-password">
+      <div class="acct-form-btns"><button id="acct-cancel" type="button">닫기</button><button id="acct-save" class="filled" type="button">계정 저장</button></div><p class="hint">비밀번호는 이 PC에 암호화해 저장해요.</p>
     </div>
-  </div>
-
-  <div id="update-block" style="margin-top:10px;padding:10px;background:#e0f4fc;border:1px solid #35C5F0;border-radius:8px;display:none;">
-    <div style="font-size:11.5px;font-weight:700;color:#0f8fb8;margin-bottom:6px;">
-      새 버전 있음 <span id="update-ver" style="font-weight:600;"></span>
+  </section>
+  <section class="setting-section"><div class="row"><div class="label"><label class="name" for="arrivalWatch">입고 지연 알림</label><span class="desc">FASHION 미입고 주문이 14영업일을 넘으면 알려요.</span></div><label class="sw"><input id="arrivalWatch" type="checkbox" aria-label="입고 지연 알림"><span class="track"></span></label></div><button id="arrivalList" type="button" class="wide-button">입고 지연 목록 보기</button></section>
+  <section class="setting-section"><div class="row"><div class="label"><label class="name" for="skin">유비샵 스킨모드</label><span class="desc">유비샵 화면과 업무 도구를 설정해요.</span></div><label class="sw"><input id="skin" type="checkbox" aria-label="유비샵 스킨모드"><span class="track"></span></label></div>
+    <div id="sub" class="sub hidden">
+      <div class="row"><div class="label"><label class="name" for="autoSync">전표 자동 캐시</label><span class="desc">출고·매출 전표를 이 PC에 저장해요.</span></div><label class="sw"><input id="autoSync" type="checkbox" aria-label="전표 자동 캐시"><span class="track"></span></label></div>
+      <div class="row"><div class="label"><label class="name" for="editPopup">수정 팝업</label><span class="desc">주문전표를 팝업에서 수정해요.</span></div><label class="sw"><input id="editPopup" type="checkbox" aria-label="수정 팝업"><span class="track"></span></label></div>
+      <div class="row"><div class="label"><label class="name" for="hqConfirm">주문전표 일괄 처리</label><span class="desc">본사확인·입고완료·취소를 일괄 처리해요. 실제 전표를 변경하며 복구는 수동이에요.</span></div><label class="sw"><input id="hqConfirm" type="checkbox" aria-label="주문전표 일괄 처리"><span class="track"></span></label></div>
+      <div class="row"><div class="label"><label class="name" for="orderImport">주문 가져오기</label><span class="desc">이지어드민 파일로 주문을 등록해요.</span></div><label class="sw"><input id="orderImport" type="checkbox" aria-label="주문 가져오기"><span class="track"></span></label></div>
+      <div class="row"><div class="label"><label class="name" for="saleImport">판매 처리 가져오기</label><span class="desc">마켓 정산 파일로 판매를 등록해요.</span></div><label class="sw"><input id="saleImport" type="checkbox" aria-label="판매 처리 가져오기"><span class="track"></span></label></div>
+      <div class="ledger-setting"><div class="field-heading"><label for="ledgerKey">아틀리에 조회 열쇠</label><span id="ledgerKeyState" class="state-label"></span></div><div class="key-field"><input id="ledgerKey" type="password" autocomplete="new-password" placeholder="조회 열쇠 입력"><button id="ledgerKeySave" type="button" class="key-save">저장</button></div><p class="hint">원장에서 고객을 찾을 때 써요. 비우고 저장하면 삭제해요.</p></div>
     </div>
-    <button id="update-btn" style="width:100%;padding:8px;background:#35C5F0;color:#fff;border:0;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">
-      지금 업데이트 (GitHub에서 받기)
-    </button>
-    <div id="update-msg" style="font-size:10px;color:#0f8fb8;margin-top:6px;line-height:1.4;min-height:12px;"></div>
-    <div style="font-size:10px;color:#0f8fb8;margin-top:4px;line-height:1.4;">
-      GitHub의 update.xml을 확인해 새 crx를 받아 적용합니다. 방금 올린 버전은 GitHub 반영에
-      최대 5분 걸릴 수 있어요.
-    </div>
-  </div>
-
-  <script src="popup.js"></script>
-  <script src="catalog-settings.js"></script>
-</body>
-</html>
+  </section>
+  <p class="footer-note">유비샵 페이지를 새로고침하면 설정을 반영해요.</p>
+</section>
+<aside id="update-block" class="update-block" style="display:none"><strong>새 버전 <span id="update-ver"></span></strong><button id="update-btn" type="button">업데이트 확인</button><p id="update-msg" role="status"></p></aside>
+</main>
+<script src="popup.js"></script><script src="catalog-settings.js"></script>
+</body></html>

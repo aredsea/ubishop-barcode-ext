@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   if (window !== window.top || location.pathname !== '/master/item/masterItemList.do' || document.getElementById('ub-catalog-tab')) return;
-  const table = document.querySelector('table.t_tab'), tr = table && table.querySelector('table tr');
+  const table = document.querySelector('table.t_tab'), tr = table && (table.querySelector('table tr') || table.querySelector('tr'));
   if (!tr) return;
   const cell = document.createElement('td'), button = document.createElement('button');
   button.type = 'button'; button.id = 'ub-catalog-tab'; button.textContent = '이미지 검색';

@@ -79,7 +79,7 @@
       const card = element('article', null, 'product'), img = element('img');
       img.width = 240; img.height = 180; img.alt = p.name || '상품 사진';
       const meta = element('div', null, 'meta');
-      if (p.score != null) meta.append(element('span', '외형 유사도 ' + p.score + ' / 100', 'score'));
+      if (p.score != null) { meta.append(element('span', '유사도 ' + p.score + ' / 100', 'score')); const bar=element('div',null,'similarity-track');const fill=element('span');fill.style.width=p.score+'%';bar.setAttribute('aria-hidden','true');bar.append(fill);meta.append(bar); }
       meta.append(element('h2', p.name), element('p', p.code), element('p', [p.spec, p.vendor].filter(Boolean).join(' · ')));
       if (p.reason) meta.append(element('p', p.reason));
       const a = element('a', '유비샵에서 보기'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a);
@@ -154,7 +154,7 @@
   document.addEventListener('paste', e => { if (tabMode !== 'image') return; const f = Array.from(e.clipboardData.items).find(i => i.type.startsWith('image/')); if (f) { e.preventDefault(); setPhoto(f.getAsFile()); } });
   function estimate() {
     const n = $('scope').value === 'all' ? total : Math.min(100, total || 100);
-    $('estimate').textContent = (total ? '비교 대상 최대 ' + n.toLocaleString('ko-KR') + '개 · Claude 호출 최대 ' + (Math.ceil(n / C.BATCH_SIZE) + 1) + '회. ' : '') + '64개씩 사진을 묶고 상위 후보만 크게 다시 비교해요. API 사용료가 발생해요.';
+    $('estimate').textContent = (total ? '비교 대상 최대 ' + n.toLocaleString('ko-KR') + '개 · Claude 호출 최대 ' + (Math.ceil(n / C.BATCH_SIZE) + 1) + '회. ' : '') + '64개씩 사진을 묶고 상위 후보만 크게 다시 비교해요. 내부 Claude Vision으로 여러 후보를 추천해요.';
   }
   $('scope').addEventListener('change', estimate);
   async function contactSheet(candidates) {
@@ -188,7 +188,7 @@
     }
     try {
       if (!ready) await connect(gen);
-      const st = await rpc('status'); if (!st.vision) throw new Error('확장 팝업에서 Claude API 키를 저장해 주세요.');
+      await rpc('status');
       let pages = 1;
       for (let p = 1; p <= pages; p++) {
         if (gen !== generation) return;

@@ -1840,4 +1840,4 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 // 상품 조회는 별도 모듈로 격리한다. 위 로그인·writer lock 초기화 이후에 로드한다.
-importScripts('erp.js', 'catalog-core.js', 'catalog-bg.js');
+importScripts('erp.js', 'catalog-core.js', 'order-lookup-core.js', 'catalog-bg.js');

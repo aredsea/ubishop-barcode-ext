@@ -20,13 +20,13 @@ test('64개 후보는 모음 사진 한 장으로 보내고 출력 토큰도 제
   const candidates = Array.from({length:64},(_,i)=>({seq:String(i+1),name:'매입처 비밀',price:999}));
   const body = C.visionBody(img,candidates,null,img);
   assert.equal(body.messages[0].content.filter(c=>c.type==='image').length,2);
-  assert.equal(body.max_tokens,450); assert.ok(!JSON.stringify(body).includes('매입처 비밀'));
+  assert.equal(body.max_tokens,700); assert.ok(!JSON.stringify(body).includes('매입처 비밀'));
   assert.throws(()=>C.visionBody(img,[...candidates,{seq:'65'}],null,img));
   assert.throws(()=>C.visionBody(img,candidates));
   assert.throws(()=>C.imageSource('https://evil.test/key'));
 });
 test('AI가 만들어 낸 ID·중복·범위 밖 점수는 화면에 쓰지 않는다', () => {
-  const response = { stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify({matches:[{seq:'1',score:80,reason:'유사'},{seq:'1',score:99},{seq:'999',score:100},{seq:'2',score:101},{seq:'3',score:'90'},{seq:'4',score:40}]})}] };
+  const response = { stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify({matches:[{seq:'1',score:80,reason:'유사'},{seq:'1',score:99},{seq:'999',score:100},{seq:'2',score:101},{seq:'3',score:'90'},{seq:'4',score:39}]})}] };
   assert.deepEqual(C.parseMatches(response,[1,2,3,4].map(seq=>({seq}))),[{seq:'1',score:80,reason:'유사'}]);
   assert.throws(()=>C.parseMatches({...response,stop_reason:'max_tokens'},[{seq:'1'}]));
   assert.throws(()=>C.parseMatches({stop_reason:'end_turn',content:[{type:'text',text:'not JSON'}]},[]));
@@ -35,7 +35,7 @@ function harness() {
   const local = {ubCatalogEnabled:true,ubCatalogAccount:'account',ubClaudeKey:'test-key'}, session = {}, listeners = {}, network = [];
   const store = data => ({get:async k=>Object.fromEntries((Array.isArray(k)?k:[k]).map(key=>[key,data[key]])),set:async p=>Object.assign(data,p)});
   const sandbox = { console, URL, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, crypto:webcrypto, btoa, ubCatalog:C,
-    chrome:{runtime:{id:'ext-id',onMessage:{addListener:fn=>listeners.internal=fn},onMessageExternal:{addListener:fn=>listeners.external=fn}},storage:{local:store(local),session:store(session)}},
+    chrome:{runtime:{id:'ext-id',getManifest:()=>({version:'4.6.4'}),onMessage:{addListener:fn=>listeners.internal=fn},onMessageExternal:{addListener:fn=>listeners.external=fn}},storage:{local:store(local),session:store(session)}},
     ubAccount:async()=>({userid:'account',loginName:'등록계정'}),ubGetFlow:async()=>({phase:'done',active:false,accountId:'account'}),ubAutoSerialize:fn=>fn(),
     fetch:async(url,opts)=>{ network.push({url,opts}); return {ok:true,json:async()=>({stop_reason:'end_turn',content:[{type:'text',text:'{"matches":[{"seq":"1","score":90,"reason":"형태 유사"}]}'}]})}; }
   };
@@ -56,14 +56,25 @@ test('고정 API만 호출하고 같은 사진 묶음은 재사용하며 키를 
   const h=harness(), req={action:'vision',image:img,candidates:[{seq:'1'}],sheet:img};
   const a=await h.send(req,h.sender), b=await h.send(req,h.sender);
   assert.equal(a.ok,true); assert.equal(b.cached,true); assert.equal(h.network.length,1);
-  assert.equal(h.network[0].url,'https://api.anthropic.com/v1/messages');
+  assert.equal(h.network[0].url,'https://sshwwwavcbgyiyojngav.supabase.co/functions/v1/ubishop-vision');
   assert.ok(!JSON.stringify(a).includes('test-key')); assert.ok(!JSON.stringify(b).includes('test-key'));
 });
-test('키 누락을 네트워크 호출 전에 막는다',async()=>{
-  const h=harness(); delete h.local.ubClaudeKey;
-  const r=await h.send({action:'vision',image:img,candidates:[{seq:'1',data:img}]},h.sender);
-  assert.equal(r.ok,false); assert.equal(h.network.length,0);
+test('개인 API 키 없이 내부 이미지 검색을 사용하고 키·모델 입력을 전송하지 않는다',async()=>{
+  const h=harness();delete h.local.ubClaudeKey;
+  const r=await h.send({action:'vision',image:img,candidates:[{seq:'1',data:img}],model:'wrong'},h.sender);
+  assert.equal(r.ok,true);assert.equal(h.network.length,1);
+  assert.deepEqual(Object.keys(h.network[0].opts.headers),['Content-Type']);
+  const body=JSON.parse(h.network[0].opts.body);assert.equal(body.model,undefined);assert.equal(body.max_tokens,undefined);
 });
+
+test('매출 경로만 외부 주문 조회를 허용하고 demo·다른 페이지는 차단한다',async()=>{
+ const h=harness();
+ const yes=await h.send({action:'status'},{url:'https://d102-atelier.vercel.app/#/sales?q=1',frameId:0,tab:{id:10}},true);assert.equal(yes.ok,true);
+ for(const url of ['https://d102-atelier.vercel.app/demo/#/sales','https://d102-atelier.vercel.app/#/settings','https://evil.test/#/sales']){
+   const r=await h.send({action:'status'},{url,frameId:0,tab:{id:10}},true);assert.equal(r.ok,false);
+ }
+});
+
 test('상품 목록 조회 시 쓰기 잠금이 있으면 GET도 보내지 않는다',async()=>{
   const h=harness(); h.sandbox.ubAutoWriterLockRead=async()=>({lock:{owner:'writer'},expired:false});
   const r=await h.send({action:'search'},h.sender);

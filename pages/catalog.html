@@ -12,8 +12,8 @@
     <section id="image-panel" role="tabpanel" aria-labelledby="image-tab" hidden>
       <div class="photo-input"><label for="photo" class="drop" id="drop"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg><strong>제품 사진을 올려요</strong><span>파일 선택 · 끌어놓기 · 붙여넣기</span><input id="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><div id="preview-wrap" hidden><img id="preview" alt="검색할 제품 사진" width="144" height="144"><button type="button" id="remove-photo">사진 지우기</button></div></div>
       <div class="image-controls"><label for="scope">비교 범위</label><select id="scope"><option value="page">검색 조건의 앞 100개</option><option value="all">검색 조건 전체</option></select><button class="primary" type="button" id="image-search" disabled>사진으로 찾기</button></div>
-      <p class="hint" id="estimate">위 검색어와 기초상품관리의 필터를 적용해요. 사진을 비교하면 Claude API 사용료가 발생해요.</p>
-      <p class="hint">올린 사진과 비교 대상 상품 사진만 Claude로 보내요. 유사도는 동일 상품일 확률이 아니에요.</p>
+      <p class="hint" id="estimate">위 검색어와 기초상품관리의 필터를 적용해요. 내부 Claude Vision으로 유사한 제품 여러 개를 추천해요. 별도 설정 없이 사용할 수 있어요.</p>
+      <p class="hint">올린 사진과 비교 대상 상품 사진만 Claude로 보내요. 유사도는 외형 비교 점수예요. 상품·옵션을 함께 확인해 주세요.</p>
     </section>
     <div class="progress-row"><p id="message" role="status" aria-live="polite">검색할 상품명이나 사진을 골라 주세요.</p><button id="stop" type="button" hidden>중단</button><button id="reconnect" type="button" hidden>다시 연결</button></div>
     <div id="results" class="results" aria-label="검색한 상품"></div>

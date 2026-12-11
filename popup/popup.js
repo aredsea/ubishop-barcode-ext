@@ -265,7 +265,7 @@
 
   async function renderList() {
     const accs = await getAccounts();
-    if (!accs.length) { listEl.innerHTML = '<div class="acct-empty">등록된 계정이 없습니다. 아래에서 추가하세요.</div>'; return; }
+    if (!accs.length) { listEl.innerHTML = '<div class="acct-empty">아직 등록한 계정이 없어요. 위의 계정 추가를 눌러 주세요.</div>'; return; }
     const cur = normName(await currentLoginName());
     listEl.innerHTML = accs.map(a => {
       const isCur = cur && a.loginName && normName(a.loginName) === cur;
@@ -274,8 +274,8 @@
         `<button class="acct-go" data-id="${a.id}">전환</button>` +
         `<button class="acct-del" data-id="${a.id}" title="삭제">✕</button></div>`;
     }).join('');
-    listEl.querySelectorAll('.acct-go').forEach(b => b.addEventListener('click', () => switchTo(b.dataset.id)));
-    listEl.querySelectorAll('.acct-del').forEach(b => b.addEventListener('click', () => del(b.dataset.id)));
+    listEl.querySelectorAll('.acct-go').forEach(b => { b.setAttribute('aria-label', (accs.find(a=>a.id===b.dataset.id)?.alias || '계정') + '으로 전환'); b.addEventListener('click', () => switchTo(b.dataset.id)); });
+    listEl.querySelectorAll('.acct-del').forEach(b => { b.setAttribute('aria-label', (accs.find(a=>a.id===b.dataset.id)?.alias || '계정') + ' 삭제'); b.addEventListener('click', () => del(b.dataset.id)); });
   }
   async function del(id) {
     if (!confirm('이 계정을 삭제할까요?')) return;
