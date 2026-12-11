@@ -1,173 +1,173 @@
 {
-    "version":  "4.6.4",
-    "files":  [
-                  {
-                      "path":  "manifest.json",
-                      "sha256":  "a3dd23a874e1e46868266c9010590a9cc3988c25cedef04ad4867b5975d19bd0"
-                  },
-                  {
-                      "path":  "src/loader.js",
-                      "sha256":  "25f457b4e5f3c284244907928245788da3059cb2b0d28137b40f9b9a760c42e0"
-                  },
-                  {
-                      "path":  "src/localbridge.js",
-                      "sha256":  "5ce2c4bb2a9933fe645a36e78dfe24f13e35ca0b2e54eee60e096cc70d3a864a"
-                  },
-                  {
-                      "path":  "src/fsm.js",
-                      "sha256":  "09544b98795bee63e51a3c2ab82042bc44f40ceb30f9ef3ed781ec6dbff15c23"
-                  },
-                  {
-                      "path":  "src/background.js",
-                      "sha256":  "be81b9f4fd56c1f704aa62867316bfece8966bedb46b73fa5a4078e6774e1224"
-                  },
-                  {
-                      "path":  "src/catalog-core.js",
-                      "sha256":  "56b43a627993761d193a786b40a76ca44da9fab212544469742829ea40a7f64c"
-                  },
-                  {
-                      "path":  "src/order-lookup-core.js",
-                      "sha256":  "1dcbd389274912c35e075cce13087ba99a01ef133626524927f0dd54133da7d8"
-                  },
-                  {
-                      "path":  "src/catalog-bg.js",
-                      "sha256":  "69c0dccb43c24783ee52152774b3e2955530587d2128a7fa3d3f907fda5e8d2f"
-                  },
-                  {
-                      "path":  "src/catalog-tab.js",
-                      "sha256":  "e5d631b98e5f517c6e97fd5f52d0be9ade98ead333a2b5bfc45af8fa4ea91fec"
-                  },
-                  {
-                      "path":  "pages/catalog.html",
-                      "sha256":  "8b687afdd15a3abdf61202ad32b5731f9338903fa5b2be72b2d1bc8bf42671a7"
-                  },
-                  {
-                      "path":  "pages/catalog.css",
-                      "sha256":  "7d81851ee1435c5794676e8ce505ae2965c15f0ed76fee82ca31e2ef2c8340a3"
-                  },
-                  {
-                      "path":  "pages/catalog.js",
-                      "sha256":  "39c746d094e7295a1aeec3cafe8f9e052bbba0b3015fa47e2cbf37fc36fac412"
-                  },
-                  {
-                      "path":  "src/skin.js",
-                      "sha256":  "0aa6e692cbbcdc80cce95912941a8ebc5198559aacbe0fea903e3dd8f3a81f50"
-                  },
-                  {
-                      "path":  "popup/popup.html",
-                      "sha256":  "f7aee0c26e63927cf445ff5ae3c4d11e2d5e4f387cb066852fff05989db6f9cd"
-                  },
-                  {
-                      "path":  "popup/popup.css",
-                      "sha256":  "6941b710f3dbf228413dce483f3cab93d24ed09382d0d24a60415e66f44fdcc0"
-                  },
-                  {
-                      "path":  "popup/popup.js",
-                      "sha256":  "11a6410ecf67735b5a7ab067fa434546f911bf2759946da92043eb97574fb98a"
-                  },
-                  {
-                      "path":  "popup/catalog-settings.js",
-                      "sha256":  "13730844e17b3f5667dba678513d61583fc84029e4001ed5260b370849619839"
-                  },
-                  {
-                      "path":  "rules/cache.json",
-                      "sha256":  "bc0688cbcd2cba11ed4a902dcaf551eb91e59e1624d8b13d544c088bdf3bb3cc"
-                  },
-                  {
-                      "path":  "src/erp.js",
-                      "sha256":  "c5db02b69a4f934f137f2156b192d57a9d90b2639edb1a429b0c07a858c4c3bf"
-                  },
-                  {
-                      "path":  "src/orderimport-core.js",
-                      "sha256":  "454815e362fae04af54b91f6184ffc017d530439ef8267aaba8ff64463828dcb"
-                  },
-                  {
-                      "path":  "src/orderimport-erp.js",
-                      "sha256":  "9a74d3c00d831c47861bef6381c82fc22dbd0fdf5a888355a9e8b60d6cdb3ad5"
-                  },
-                  {
-                      "path":  "src/orderimport.js",
-                      "sha256":  "d71642e438eb44e5dc5237cde55739512ef4bb418579771e3ade0c5b101bf5d2"
-                  },
-                  {
-                      "path":  "src/orderimport-xls.js",
-                      "sha256":  "6f3990c21b7687d5743b14385068cb3b8baefea5b5e65b073402bee0ded2e307"
-                  },
-                  {
-                      "path":  "vendor/xlsx.full.min.js",
-                      "sha256":  "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
-                  },
-                  {
-                      "path":  "src/saleimport-core.js",
-                      "sha256":  "71592df38240924973ff280b9cf301cd06614746f255c9e9974f2ef47e6e1d05"
-                  },
-                  {
-                      "path":  "src/saleimport-erp.js",
-                      "sha256":  "c16d28e90d3568f6181827f3b93c538ef5381e6f72288ded3d47e96165cb08e1"
-                  },
-                  {
-                      "path":  "src/saleimport.js",
-                      "sha256":  "b12f7f1df26a9a4da1c90792b0533565e8d194a75b9d4068e1aa412660da554b"
-                  },
-                  {
-                      "path":  "src/storeprice-core.js",
-                      "sha256":  "61fed0eb4706102d6726844fd9add1682471e68317485a31ce29f525b4c1faed"
-                  },
-                  {
-                      "path":  "src/storeprice-erp.js",
-                      "sha256":  "597050aa67eed9f08a086796fec68d45917d8fa31a70d9387c56030e480285c5"
-                  },
-                  {
-                      "path":  "src/storeprice.js",
-                      "sha256":  "e5fd4bbc7b32830fe3306492031b116fc91ad48cf776452c17400065ac7591ed"
-                  },
-                  {
-                      "path":  "src/arrival-core.js",
-                      "sha256":  "e359dd38b0d1a02ede48fa6db2828a033f3ebf705998b17446b31a5392432fdd"
-                  },
-                  {
-                      "path":  "pages/arrival.html",
-                      "sha256":  "7e8614b5a91651bcf78831a9f8abf61cae85b19adf8e8ec1c3c45e1d605ca19b"
-                  },
-                  {
-                      "path":  "pages/arrival.js",
-                      "sha256":  "9a5e35e2e06b0750618f4338059d19696228608e09f2af1c6e191581c1749e19"
-                  },
-                  {
-                      "path":  "src/arrival-panel.js",
-                      "sha256":  "fceb88c08b9bc1d39fcb91bde1bcfa4253f812baaf143323d6d5d5a7d6624e17"
-                  },
-                  {
-                      "path":  "src/masteredit.js",
-                      "sha256":  "d652b67c45988f527873eee2b274ad10bb50e7f1c15d59c3d812cf39775d6361"
-                  },
-                  {
-                      "path":  "src/fashionstock-core.js",
-                      "sha256":  "67d8e68112d961bdf4dcbbe76ca57329b6d205e87caebc12af1c6853e56ed7a1"
-                  },
-                  {
-                      "path":  "src/fashionstock-erp.js",
-                      "sha256":  "7ffc7bb64dd2fc8f90920a305b7d29eff2ab3b904ce9efa28aa86050203980e4"
-                  },
-                  {
-                      "path":  "src/fashionstock.js",
-                      "sha256":  "c21e7e6e9dc5b2f3ab8969076727887bd293848a0642d399886701bf4cdbd716"
-                  },
-                  {
-                      "path":  "src/baljuremark.js",
-                      "sha256":  "8907a3c8ccb9d38a255c8d00ff8621f87293ac56cee33e62b2f07d68482fd39c"
-                  },
-                  {
-                      "path":  "icons/icon128.png",
-                      "sha256":  "1b8d2d09abf621e8ff49d4c9bcf1bedd1c13bcbb7bb031b6ed08a2dca3b81c30"
-                  },
-                  {
-                      "path":  "icons/icon16.png",
-                      "sha256":  "e609f046b9ec670a442e42206c37d659ca4c1944bb0c0ea90d20e94faa4ae3b5"
-                  },
-                  {
-                      "path":  "icons/icon48.png",
-                      "sha256":  "998f73b910ad24f41a3f3cfd7ad50f9a14802379e3894189bc67dfa924161fb3"
-                  }
-              ]
+  "version": "4.6.5",
+  "files": [
+    {
+      "path": "manifest.json",
+      "sha256": "c4d76db2adeae003ede714f4a6bacdf0ca48e076ab6ba77cb8cfe9414b48b013"
+    },
+    {
+      "path": "src/loader.js",
+      "sha256": "25f457b4e5f3c284244907928245788da3059cb2b0d28137b40f9b9a760c42e0"
+    },
+    {
+      "path": "src/localbridge.js",
+      "sha256": "5ce2c4bb2a9933fe645a36e78dfe24f13e35ca0b2e54eee60e096cc70d3a864a"
+    },
+    {
+      "path": "src/fsm.js",
+      "sha256": "09544b98795bee63e51a3c2ab82042bc44f40ceb30f9ef3ed781ec6dbff15c23"
+    },
+    {
+      "path": "src/background.js",
+      "sha256": "be81b9f4fd56c1f704aa62867316bfece8966bedb46b73fa5a4078e6774e1224"
+    },
+    {
+      "path": "src/catalog-core.js",
+      "sha256": "56b43a627993761d193a786b40a76ca44da9fab212544469742829ea40a7f64c"
+    },
+    {
+      "path": "src/order-lookup-core.js",
+      "sha256": "583b7d6cd5d466fd8261cfdbc2b9e7bf0fab2283c3bdb977c4515f72cdb75871"
+    },
+    {
+      "path": "src/catalog-bg.js",
+      "sha256": "37db653df34efa73ea073825dbb6495f21334f97d383f178534054fbbfadd0bb"
+    },
+    {
+      "path": "src/catalog-tab.js",
+      "sha256": "e5d631b98e5f517c6e97fd5f52d0be9ade98ead333a2b5bfc45af8fa4ea91fec"
+    },
+    {
+      "path": "pages/catalog.html",
+      "sha256": "8b687afdd15a3abdf61202ad32b5731f9338903fa5b2be72b2d1bc8bf42671a7"
+    },
+    {
+      "path": "pages/catalog.css",
+      "sha256": "7d81851ee1435c5794676e8ce505ae2965c15f0ed76fee82ca31e2ef2c8340a3"
+    },
+    {
+      "path": "pages/catalog.js",
+      "sha256": "39c746d094e7295a1aeec3cafe8f9e052bbba0b3015fa47e2cbf37fc36fac412"
+    },
+    {
+      "path": "src/skin.js",
+      "sha256": "0aa6e692cbbcdc80cce95912941a8ebc5198559aacbe0fea903e3dd8f3a81f50"
+    },
+    {
+      "path": "popup/popup.html",
+      "sha256": "f7aee0c26e63927cf445ff5ae3c4d11e2d5e4f387cb066852fff05989db6f9cd"
+    },
+    {
+      "path": "popup/popup.css",
+      "sha256": "6941b710f3dbf228413dce483f3cab93d24ed09382d0d24a60415e66f44fdcc0"
+    },
+    {
+      "path": "popup/popup.js",
+      "sha256": "11a6410ecf67735b5a7ab067fa434546f911bf2759946da92043eb97574fb98a"
+    },
+    {
+      "path": "popup/catalog-settings.js",
+      "sha256": "13730844e17b3f5667dba678513d61583fc84029e4001ed5260b370849619839"
+    },
+    {
+      "path": "rules/cache.json",
+      "sha256": "bc0688cbcd2cba11ed4a902dcaf551eb91e59e1624d8b13d544c088bdf3bb3cc"
+    },
+    {
+      "path": "src/erp.js",
+      "sha256": "c5db02b69a4f934f137f2156b192d57a9d90b2639edb1a429b0c07a858c4c3bf"
+    },
+    {
+      "path": "src/orderimport-core.js",
+      "sha256": "454815e362fae04af54b91f6184ffc017d530439ef8267aaba8ff64463828dcb"
+    },
+    {
+      "path": "src/orderimport-erp.js",
+      "sha256": "9a74d3c00d831c47861bef6381c82fc22dbd0fdf5a888355a9e8b60d6cdb3ad5"
+    },
+    {
+      "path": "src/orderimport.js",
+      "sha256": "d71642e438eb44e5dc5237cde55739512ef4bb418579771e3ade0c5b101bf5d2"
+    },
+    {
+      "path": "src/orderimport-xls.js",
+      "sha256": "6f3990c21b7687d5743b14385068cb3b8baefea5b5e65b073402bee0ded2e307"
+    },
+    {
+      "path": "vendor/xlsx.full.min.js",
+      "sha256": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
+    },
+    {
+      "path": "src/saleimport-core.js",
+      "sha256": "71592df38240924973ff280b9cf301cd06614746f255c9e9974f2ef47e6e1d05"
+    },
+    {
+      "path": "src/saleimport-erp.js",
+      "sha256": "c16d28e90d3568f6181827f3b93c538ef5381e6f72288ded3d47e96165cb08e1"
+    },
+    {
+      "path": "src/saleimport.js",
+      "sha256": "b12f7f1df26a9a4da1c90792b0533565e8d194a75b9d4068e1aa412660da554b"
+    },
+    {
+      "path": "src/storeprice-core.js",
+      "sha256": "61fed0eb4706102d6726844fd9add1682471e68317485a31ce29f525b4c1faed"
+    },
+    {
+      "path": "src/storeprice-erp.js",
+      "sha256": "597050aa67eed9f08a086796fec68d45917d8fa31a70d9387c56030e480285c5"
+    },
+    {
+      "path": "src/storeprice.js",
+      "sha256": "e5fd4bbc7b32830fe3306492031b116fc91ad48cf776452c17400065ac7591ed"
+    },
+    {
+      "path": "src/arrival-core.js",
+      "sha256": "e359dd38b0d1a02ede48fa6db2828a033f3ebf705998b17446b31a5392432fdd"
+    },
+    {
+      "path": "pages/arrival.html",
+      "sha256": "7e8614b5a91651bcf78831a9f8abf61cae85b19adf8e8ec1c3c45e1d605ca19b"
+    },
+    {
+      "path": "pages/arrival.js",
+      "sha256": "9a5e35e2e06b0750618f4338059d19696228608e09f2af1c6e191581c1749e19"
+    },
+    {
+      "path": "src/arrival-panel.js",
+      "sha256": "fceb88c08b9bc1d39fcb91bde1bcfa4253f812baaf143323d6d5d5a7d6624e17"
+    },
+    {
+      "path": "src/masteredit.js",
+      "sha256": "d652b67c45988f527873eee2b274ad10bb50e7f1c15d59c3d812cf39775d6361"
+    },
+    {
+      "path": "src/fashionstock-core.js",
+      "sha256": "67d8e68112d961bdf4dcbbe76ca57329b6d205e87caebc12af1c6853e56ed7a1"
+    },
+    {
+      "path": "src/fashionstock-erp.js",
+      "sha256": "7ffc7bb64dd2fc8f90920a305b7d29eff2ab3b904ce9efa28aa86050203980e4"
+    },
+    {
+      "path": "src/fashionstock.js",
+      "sha256": "c21e7e6e9dc5b2f3ab8969076727887bd293848a0642d399886701bf4cdbd716"
+    },
+    {
+      "path": "src/baljuremark.js",
+      "sha256": "8907a3c8ccb9d38a255c8d00ff8621f87293ac56cee33e62b2f07d68482fd39c"
+    },
+    {
+      "path": "icons/icon128.png",
+      "sha256": "1b8d2d09abf621e8ff49d4c9bcf1bedd1c13bcbb7bb031b6ed08a2dca3b81c30"
+    },
+    {
+      "path": "icons/icon16.png",
+      "sha256": "e609f046b9ec670a442e42206c37d659ca4c1944bb0c0ea90d20e94faa4ae3b5"
+    },
+    {
+      "path": "icons/icon48.png",
+      "sha256": "998f73b910ad24f41a3f3cfd7ad50f9a14802379e3894189bc67dfa924161fb3"
+    }
+  ]
 }

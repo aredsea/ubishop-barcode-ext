@@ -248,6 +248,8 @@ test('패널 파일 선택이 CSV(에이블리 정산세부내역)를 허용한�
 test('팝업: 아틀리에 조회 열쇠 설명이 한 줄 전체를 쓴다(입력칸·버튼과 한 줄에서 눌려 글자가 세로로 쪼개지지 않게)', () => {
   const html = read('popup/popup.html');
   const row = html.slice(html.indexOf('아틀리에 조회 열쇠') - 200, html.indexOf('id="ledgerKeySave"'));
-  assert.match(row, /<div class="label" style="flex:1 1 100%">/);
+  // 4.6.4 개편: 설명을 입력칸과 같은 flex 줄(.row)에 두지 않고 별도 블록(.ledger-setting)으로 쌓는다.
+  assert.match(row, /<div class="ledger-setting"><div class="field-heading">/);
+  assert.ok(!/class="row"/.test(row.slice(row.indexOf('ledger-setting'))), '입력칸이 다시 flex 줄에 들어가면 안 된다');
   assert.ok(!/GS 판매 처리 가져오기/.test(html + read('src/saleimport.js')), '스위치 이름은 판매 처리 가져오기');
 });

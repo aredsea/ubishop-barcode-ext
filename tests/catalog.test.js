@@ -35,7 +35,7 @@ function harness() {
   const local = {ubCatalogEnabled:true,ubCatalogAccount:'account',ubClaudeKey:'test-key'}, session = {}, listeners = {}, network = [];
   const store = data => ({get:async k=>Object.fromEntries((Array.isArray(k)?k:[k]).map(key=>[key,data[key]])),set:async p=>Object.assign(data,p)});
   const sandbox = { console, URL, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, crypto:webcrypto, btoa, ubCatalog:C,
-    chrome:{runtime:{id:'ext-id',getManifest:()=>({version:'4.6.4'}),onMessage:{addListener:fn=>listeners.internal=fn},onMessageExternal:{addListener:fn=>listeners.external=fn}},storage:{local:store(local),session:store(session)}},
+    chrome:{runtime:{id:'ext-id',getManifest:()=>({version:'4.6.5'}),onMessage:{addListener:fn=>listeners.internal=fn},onMessageExternal:{addListener:fn=>listeners.external=fn}},storage:{local:store(local),session:store(session)}},
     ubAccount:async()=>({userid:'account',loginName:'등록계정'}),ubGetFlow:async()=>({phase:'done',active:false,accountId:'account'}),ubAutoSerialize:fn=>fn(),
     fetch:async(url,opts)=>{ network.push({url,opts}); return {ok:true,json:async()=>({stop_reason:'end_turn',content:[{type:'text',text:'{"matches":[{"seq":"1","score":90,"reason":"형태 유사"}]}'}]})}; }
   };
@@ -75,6 +75,14 @@ test('매출 경로만 외부 주문 조회를 허용하고 demo·다른 페이�
  }
 });
 
+test('다른 메뉴로 들어와 매출로 옮겨도 허용하고, 매출을 떠나거나 demo 로 열린 문서는 막는다',async()=>{
+  // Chrome 의 sender.url 은 문서가 처음 열린 주소에 머문다. 현재 화면은 sender.tab.url 로 본다(크로미움 실측).
+  const h=harness(), ask=(url,tab)=>h.send({action:'status'},{url,frameId:0,tab:{id:1,url:tab}},true), A='https://d102-atelier.vercel.app';
+  for(const first of ['/','/#/home','/index.html#/home']) assert.equal((await ask(A+first,A+'/#/sales')).ok,true,first);
+  assert.equal((await ask(A+'/#/home',A+'/#/sales?month=12')).ok,true);
+  for(const [url,tab] of [[A+'/#/sales',A+'/#/home'],[A+'/demo/#/sales',A+'/#/sales'],[A+'/#/sales',A+'/demo/#/sales'],[A+'/#/sales','https://evil.test/#/sales'],['https://evil.test/#/sales',A+'/#/sales'],[A+'/#/home',A+'/#/salesx']])
+    assert.equal((await ask(url,tab)).ok,false,url+' → '+tab);
+});
 test('상품 목록 조회 시 쓰기 잠금이 있으면 GET도 보내지 않는다',async()=>{
   const h=harness(); h.sandbox.ubAutoWriterLockRead=async()=>({lock:{owner:'writer'},expired:false});
   const r=await h.send({action:'search'},h.sender);
@@ -96,6 +104,53 @@ test('혼수114 비로그인 상태여도 다른 유비샵 작업 탭이 있으�
   const h=connectionHarness(); h.sandbox.chrome.tabs.query=async()=>[{id:7,url:'http://ubdstore.ubshop.biz/order/item/orderItemWriteForm.do'}];
   const r=await h.send({action:'connect'},h.external,true);
   assert.equal(r.ok,false); assert.match(r.error,/탭/); assert.equal(h.switched(),0);
+});
+//  전산 화면의 계정 이름이 기준이다(라이브 /main.do 구조).
+const home=name=>'<td><span class="style1"><span class="style2">'+name+'</span> <span class="style4">님은</span></span></td>';
+function erp(h,state) {
+  h.sandbox.ubErp={decodeErpHtml:b=>b};
+  h.sandbox.fetch=async url=>{ h.network.push({url}); const name=state.user;
+    if(name==='error')throw new Error('net');
+    return {ok:true,url:name===''?'https://www.honsu114.com/mall/main.ubs':'http://ubdstore.ubshop.biz/board/list.do',headers:{get:()=>''},arrayBuffer:async()=>name===null?'<html>점검</html>':home(name)}; };
+}
+for(const [name,user,probe,loginName,expect] of [
+  ['전산 세션 없음·비로그인은 로그인 진행','',{hasLogout:false,loginName:''},'등록계정','switch'],
+  ['전산 세션 없음·혼수114 도 비로그인이면 표시 이름을 모르는 계정도 로그인 진행','',{hasLogout:false,loginName:''},'','switch'],
+  ['전산 세션 없음·혼수114 에 누가 로그인했는지 대조할 수 없으면 안내하고 막음','',{hasLogout:true,loginName:'남의계정'},'',/처음 연결/],
+  ['전산 세션 없음·다른 계정 혼수114 로그인은 막음','',{hasLogout:true,loginName:'남의계정'},'등록계정',/다른 유비샵 계정/],
+  ['같은 계정 전산 세션은 로그인 없이 재사용(혼수114 만료여도)','등록계정',{hasLogout:false,loginName:''},'등록계정','reuse'],
+  ['다른 계정 전산 세션은 혼수114 가 같은 계정이어도 막음','남의계정',{hasLogout:true,loginName:'등록계정'},'등록계정',/다른 유비샵 계정/],
+  ['표시 이름을 모르는 계정·전산 작업 중이면 안내하고 막음','등록계정',{hasLogout:true,loginName:'등록계정'},'',/처음 연결/],
+  ['전산 화면에서 계정을 못 읽으면 막음',null,{hasLogout:false,loginName:''},'등록계정',/탭/],
+  ['전산을 확인하지 못하면 막음','error',{hasLogout:false,loginName:''},'등록계정',/탭/]
+]) test('다른 유비샵 탭이 있을 때: '+name,async()=>{
+  const h=connectionHarness(); erp(h,{user}); h.sandbox.chrome.tabs.query=async()=>[{id:7,url:'https://www.honsu114.com/mall/main.ubs'}];
+  h.sandbox.ubExec=async()=>({ok:true,value:{ambiguous:false,...probe}}); h.sandbox.ubAccount=async()=>({userid:'account',loginName});
+  const r=await h.send({action:'connect'},h.external,true);
+  if(expect==='switch')assert.equal(h.switched(),1);
+  else if(expect==='reuse'){assert.equal(r.ready,true);assert.equal(h.switched(),0);}
+  else {assert.equal(r.ok,false);assert.match(r.error,expect);assert.equal(h.switched(),0);}
+});
+for(const kind of ['flow','lock']) test('확인하는 사이 다른 로그인·등록 작업이 시작되면 덮어쓰지 않는다: '+kind,async()=>{
+  const h=connectionHarness(); erp(h,{user:''}); h.sandbox.chrome.tabs.query=async()=>[];
+  h.sandbox.ubAccount=async()=>({userid:'account',loginName:'등록계정'});
+  h.sandbox.ubExec=async()=>{ if(kind==='flow')h.sandbox.ubGetFlow=async()=>({flowId:'other',active:true,phase:'start'});
+    else h.sandbox.ubAutoWriterLockRead=async()=>({lock:{},expired:false});
+    return {ok:true,value:{ambiguous:false,hasLogout:false,loginName:''}}; };
+  const r=await h.send({action:'connect'},h.external,true);
+  assert.equal(r.ok,false); assert.match(r.error,/진행 중인 작업/); assert.equal(h.switched(),0);
+});
+test('연결된 뒤 조회 탭이 닫히거나 전산 계정이 바뀌면 재연결을 요구하고, 재연결은 새 탭으로 복구한다',async()=>{
+  const h=connectionHarness(), state={user:'등록계정'}; erp(h,state);
+  let alive=true, made=0; const tab={id:99,url:'http://ubdstore.ubshop.biz/main.do'};
+  h.sandbox.chrome.tabs.create=async()=>{made++;alive=true;return {id:99,url:'about:blank'}};
+  h.sandbox.chrome.tabs.get=async()=>{if(!alive)throw new Error('No tab with id: 99');return tab};
+  assert.equal((await h.send({action:'connect'},h.external,true)).ready,true); assert.equal(made,1);
+  const ask=()=>h.send({action:'vision',image:'x',candidates:[]},h.external,true);
+  assert.notEqual((await ask()).error,'LOGIN_REQUIRED');
+  state.user='남의계정'; assert.equal((await ask()).error,'LOGIN_REQUIRED');
+  state.user='등록계정'; alive=false; assert.equal((await ask()).error,'LOGIN_REQUIRED');
+  assert.equal((await h.send({action:'connect'},h.external,true)).ready,true); assert.equal(made,2);
 });
 test('연결 중 중단 뒤 늦게 화면이 로드돼도 자동 로그인하지 않는다',async()=>{
   const h=connectionHarness(); let release, entered;

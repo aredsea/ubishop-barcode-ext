@@ -26,6 +26,15 @@
     if (inline && link && inline[1] !== link[1]) throw new Error('유비샵 바코드가 일치하지 않아요.');
     return { status, barcode: inline ? inline[1] : link ? link[1] : null };
   }
+  //  상품 칸 = 줄 순서 '상품 / 상품코드 / 고객명'. 클래스(f_blue·f_blue_note·f_bold)는 화면마다 달라 믿지 않는다.
+  function itemOf(cell) {
+    const lines = [[]];
+    for (const n of Array.from(cell.childNodes)) { if (n.nodeType===1 && n.tagName==='BR') lines.push([]); else lines[lines.length-1].push(n); }
+    const [productName, productCode, clientName] = lines.map(nodes => text({nodeType:1,childNodes:nodes}));
+    // 라이브 1,042행(2026-07~12) 전부 세 줄·코드 형식 일치. 어긋나면 줄이 밀린 것이다.
+    if (!productName || lines.length !== 3 || !/^[A-Z0-9]+(?:-[A-Z0-9]+)+$/i.test(productCode)) throw new Error('유비샵 상품 칸 구성이 바뀌었어요. 연결을 저장하지 않았어요.');
+    return { productName, productCode, clientName: clientName || '' };
+  }
   function parsePage(doc) {
     const table = Array.from(doc.querySelectorAll('table.t_list')).find(t => /주문장번호/.test(text(t)) && /상태/.test(text(t)));
     if (!table) throw new Error('주문 목록을 읽지 못했어요. 로그인 상태를 확인해 주세요.');
@@ -44,16 +53,13 @@
       const date = text(row.cells[dateAt]), item = row.cells[itemAt], state = row.cells[statusAt];
       const jun = date.match(/\b[0-9A-Z]{10}\b/), day = date.match(/\b(\d{2,4})-(\d{2})-(\d{2})\b/);
       if (!jun || !day) throw new Error('유비샵 주문장번호를 읽지 못했어요.');
-      const spans = Array.from(item.children).filter(e=>e.tagName==='SPAN');
-      const client = item.querySelector('.f_blue') || spans.find(e=>!e.className && !(e.style && e.style.display==='none'));
-      const direct = Array.from(item.childNodes).filter(n=>n.nodeType===3).map(n=>text({nodeType:1,childNodes:[n]})).filter(Boolean);
       const anchor = state.querySelector('a[href*="currentSetting"]');
       const v = statusOf(text(state), anchor && anchor.getAttribute('href'));
-      out.push({ orderSeq:idx.value,junNum:jun[0],orderDate:(day[1].length===2?'20':'')+day[1]+'-'+day[2]+'-'+day[3],productName:text(spans.find(e=>e.classList.contains('f_bold'))) || direct[0] || '',productCode:text(item.querySelector('.f_blue_note')) || direct[1] || '',clientName:text(client),spec:text(row.cells[specAt]),...v });
+      out.push({ orderSeq:idx.value,junNum:jun[0],orderDate:(day[1].length===2?'20':'')+day[1]+'-'+day[2]+'-'+day[3],...itemOf(item),spec:text(row.cells[specAt]),...v });
     }
     return { candidates:out, partial:out.length>=100 };
   }
-  const api = { PATH, STATES, searchUrl, statusOf, parsePage };
+  const api = { PATH, STATES, searchUrl, statusOf, itemOf, parsePage };
   root.ubOrderLookup = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(globalThis);

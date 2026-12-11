@@ -4,13 +4,18 @@
   const C = globalThis.ubCatalog;
   const APP_ORIGIN = 'https://d102-atelier.vercel.app';
   const SESSION = 'ubCatalogSession';
+  const ERP_HOME = 'http://ubdstore.ubshop.biz/main.do';
+  const UB_TAB = /^https?:\/\/(?:ubdstore\.ubshop\.biz|(?:www\.)?honsu114\.com)\//;
   const active = new Map();
   let connecting = null;
   function externalSender(sender) {
     try {
-      const u = new URL(sender.url);
-      return u.origin === APP_ORIGIN && ( /^\/ubishop(?:\/|\/index\.html)?$/.test(u.pathname)
-        || ((u.pathname === '/' || u.pathname === '/index.html') && /^#\/sales(?:\?|$)/.test(u.hash)) ) && sender.frameId === 0;
+      // sender.url 은 문서가 처음 열린 주소라 메뉴 이동(#/home → #/sales)을 따라오지 않는다. 문서 출처는 sender.url, 현재 화면은 탭 주소로 본다.
+      const u = new URL(sender.url), now = new URL(sender.tab.url || sender.url);
+      if (u.origin !== APP_ORIGIN || now.origin !== APP_ORIGIN || sender.frameId !== 0) return false;
+      const portal = p => /^\/ubishop(?:\/|\/index\.html)?$/.test(p), app = p => p === '/' || p === '/index.html';
+      return (portal(u.pathname) && portal(now.pathname))
+        || (app(u.pathname) && app(now.pathname) && /^#\/sales(?:\?|$)/.test(now.hash));
     } catch (_) { return false; }
   }
   function internalSender(sender) {
@@ -43,9 +48,9 @@
     const acc = s.ubCatalogAccount && await ubAccount(s.ubCatalogAccount);
     let flow = await ubGetFlow();
     if (state && state.flowId && (!flow || flow.flowId !== state.flowId)) flow = null;
-    const ready = !!(state && acc && state.accountId === acc.userid && flow && !flow.active && flow.phase === 'done');
+    const ready = !!(state && acc && state.accountId === acc.userid && (state.direct || (flow && !flow.active && flow.phase === 'done')));
     return { ok: true, version: chrome.runtime.getManifest().version, enabled: !!s.ubCatalogEnabled, configured: !!acc, vision: true,
-      ready, pending: !!(state && flow && flow.active), error: state && flow && flow.phase === 'failed' ? '자동 로그인에 실패했어요. 확장에서 등록 비밀번호를 확인해 주세요.' : null };
+      ready, pending: !!(state && !state.direct && flow && flow.active), error: state && !state.direct && flow && flow.phase === 'failed' ? '자동 로그인에 실패했어요. 확장에서 등록 비밀번호를 확인해 주세요.' : null };
   }
   function checkJob(job) { if (job.cancelled) throw new Error('연결을 중단했어요.'); }
   async function loadTab(tabId, url, signal) {
@@ -62,30 +67,43 @@
       chrome.tabs.get(tabId).then(t => { if (t.status === 'complete') { cleanup(); resolve(); } }).catch(e => { cleanup(); reject(e); });
     });
   }
-  async function parseInTab(tabId, html, url, identity) {
+  async function parseInTab(tabId, html, url) {
     await chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED', files: ['src/catalog-core.js'] });
     const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED',
-      func: (html, url, identity) => {
+      func: (html, url) => {
         const doc = new DOMParser().parseFromString(html, 'text/html');
-        if (identity) {
-          const e = doc.querySelector('li.user') || doc.querySelector('.user');
-          return e ? e.textContent.replace(/\s*님\s*$/, '').replace(/\s+/g, ' ').trim() : '';
-        }
         try { return { ok: true, ...globalThis.ubCatalog.parsePage(doc, url) }; }
         catch (e) { return { ok: false, error: e.message }; }
-      }, args: [html, url, !!identity] });
+      }, args: [html, url] });
     if (!r) throw new Error('상품 목록을 읽지 못했어요. 다시 연결해 주세요.');
     return r.result;
   }
-  async function readHtml(url) {
+  async function readPage(url) {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 20000);
     try {
       const r = await fetch(url, { credentials: 'include', cache: 'no-store', signal: ctrl.signal, redirect: 'follow' });
       if (!r.ok) throw new Error('유비샵 조회가 지연되고 있어요. 잠시 후 다시 검색해 주세요.');
       const u = new URL(r.url);
       if (!['ubdstore.ubshop.biz', 'www.honsu114.com', 'honsu114.com'].includes(u.hostname)) throw new Error('LOGIN_REQUIRED');
-      return ubErp.decodeErpHtml(await r.arrayBuffer(), r.headers.get('content-type'));
+      return { host: u.hostname, html: ubErp.decodeErpHtml(await r.arrayBuffer(), r.headers.get('content-type')) };
     } finally { clearTimeout(timer); }
+  }
+  async function readHtml(url) { return (await readPage(url)).html; }
+  //  조회는 전산(ubdstore) 세션의 계정으로 돌아간다. 전산 첫 화면의 'OOO 님은 … 접속중' 이 그 계정이다(2026-12-11 라이브 확인).
+  //  '' = 전산 세션 없음(혼수114 로 되돌아감), null = 확인하지 못함.
+  async function erpUser() {
+    const p = await readPage(ERP_HOME);
+    if (p.host !== 'ubdstore.ubshop.biz') return '';
+    const m = /<span[^>]*>\s*([^<>]{1,40}?)\s*<\/span>\s*<span[^>]*>\s*님은/.exec(p.html);
+    return m ? m[1] : /type=["']?password/i.test(p.html) ? '' : null;
+  }
+  function sameAccount(name, acc) { return !!(name && acc.loginName && fsmNormName(name) === fsmNormName(acc.loginName)); }
+  async function ourTab(state) {
+    try { const t = state && await chrome.tabs.get(state.tabId); return t && UB_TAB.test(t.url || '') ? t : null; } catch (_) { return null; }
+  }
+  async function assertIdle() {
+    const flow = await ubGetFlow(), lock = await ubAutoWriterLockRead();
+    if ((flow && flow.active) || (lock.lock && !lock.expired)) throw new Error('유비샵에서 진행 중인 작업을 마친 뒤 다시 연결해 주세요.');
   }
   async function connectInner(job) {
     const s = await settings();
@@ -97,13 +115,10 @@
     const now = await status();
     if (now.pending) return now;
     if (now.ready) { try { await assertAccount(); checkJob(job); return now; } catch (e) { if (e.message !== 'LOGIN_REQUIRED') throw e; } }
-    const flow = await ubGetFlow();
-    const lock = await ubAutoWriterLockRead();
-    checkJob(job);
-    if ((flow && flow.active) || (lock.lock && !lock.expired)) throw new Error('유비샵에서 진행 중인 작업을 마친 뒤 다시 연결해 주세요.');
+    await assertIdle(); checkJob(job);
     let state = await session(), tab;
     if (state) { try { tab = await chrome.tabs.get(state.tabId); } catch (_) {} }
-    const ours = tab && (tab.url === 'about:blank' || /^https?:\/\/(?:ubdstore\.ubshop\.biz|(?:www\.)?honsu114\.com)\//.test(tab.url || ''));
+    const ours = tab && (tab.url === 'about:blank' || UB_TAB.test(tab.url || ''));
     if (!ours) {
       checkJob(job);
       tab = await chrome.tabs.create({ url: 'about:blank', active: false });
@@ -111,17 +126,25 @@
       await chrome.storage.session.set({ [SESSION]: state });
     }
     job.tabId = tab.id; checkJob(job);
+    const others = (await chrome.tabs.query({})).some(t => t.id !== tab.id && UB_TAB.test(t.url || ''));
+    let user = null; try { user = await erpUser(); } catch (_) {}
+    checkJob(job);
+    if (sameAccount(user, acc)) {   // 이미 같은 계정으로 전산에 접속해 있다 — 다시 로그인하면 열어 둔 주문장이 끊기므로 그 세션을 쓴다.
+      await loadTab(tab.id, ERP_HOME, job.ctrl.signal); checkJob(job);
+      await chrome.storage.session.set({ [SESSION]: { tabId: tab.id, accountId: acc.userid, owner: job.owner, direct: true } });
+      return status();
+    }
+    // 이 계정의 표시 이름은 확장이 한 번 로그인해야 안다. 모르면 열린 세션이 같은 계정인지 가릴 수 없어 건드리지 않는다.
+    const blocked = acc.loginName ? '다른 유비샵 계정의 탭이 열려 있어요. 같은 계정을 선택하거나 유비샵 탭을 닫고 연결해 주세요.'
+      : '조회용 계정을 확장에서 처음 연결해요. 유비샵 작업을 마치고 유비샵 탭을 모두 닫은 뒤 다시 연결해 주세요. 다음부터는 바로 연결돼요.';
+    if (others && user !== '') throw new Error(blocked);
     await loadTab(tab.id, 'https://www.honsu114.com/mall/main.ubs', job.ctrl.signal);
     checkJob(job);
     const probe = await ubExec(tab.id, UB_PROBE);
     if (!probe.ok || !probe.value || probe.value.ambiguous) throw new Error('유비샵 로그인 화면을 확인하지 못했어요. 다시 연결해 주세요.');
     const p = probe.value;
-    if (!(p.hasLogout && acc.loginName && fsmNormName(p.loginName) === fsmNormName(acc.loginName))) {
-      const tabs = await chrome.tabs.query({});
-      if (tabs.some(t => t.id !== tab.id && /^https?:\/\/(?:ubdstore\.ubshop\.biz|(?:www\.)?honsu114\.com)\//.test(t.url || ''))) {
-        throw new Error('다른 유비샵 계정의 탭이 열려 있어요. 같은 계정을 선택하거나 유비샵 탭을 닫고 연결해 주세요.');
-      }
-    }
+    if (others && p.hasLogout && !sameAccount(p.loginName, acc)) throw new Error(blocked);
+    await assertIdle();   // 위에서 기다리는 사이 시작된 로그인·등록 작업을 덮어쓰지 않는다.
     checkJob(job);
     const result = await startSwitch({ tabId: tab.id, accountId: acc.userid }, () => job.cancelled);
     job.flowId = result.flowId;
@@ -141,8 +164,8 @@
     if (!s.ubCatalogEnabled || !st.ready || !state) throw new Error('LOGIN_REQUIRED');
     const acc = await ubAccount(state.accountId);
     if (!acc || !acc.loginName) throw new Error('LOGIN_REQUIRED');
-    const name = await parseInTab(state.tabId, await readHtml('https://www.honsu114.com/mall/main.ubs'), 'https://www.honsu114.com/mall/main.ubs', true);
-    if (fsmNormName(name) !== fsmNormName(acc.loginName)) throw new Error('LOGIN_REQUIRED');
+    if (!await ourTab(state)) throw new Error('LOGIN_REQUIRED');   // 뒤쪽 조회 탭이 닫혔으면 다시 연결해 새로 연다.
+    if (!sameAccount(await erpUser(), acc)) throw new Error('LOGIN_REQUIRED');
     return state;
   }
   async function search(msg, external, sender) {
